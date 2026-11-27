@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#0f6f7a">
+  <title>Mitra</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="home">
+  <a class="corner-link" href="/family.html" aria-label="Family settings">⚙</a>
+
+  <main class="center">
+    <p id="status" class="status" aria-live="polite"></p>
+    <button id="mic" class="mic" aria-label="Hold and speak">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>
+    </button>
+    <p id="heard" class="heard"></p>
+  </main>
+
+  <section id="today" class="cards" aria-label="Today's medicines"></section>
+
+  <details class="type-box">
+    <summary>⌨</summary>
+    <form id="typeForm">
+      <input id="typeInput" placeholder="Type what she would say (for testing)" autocomplete="off">
+      <button>Send</button>
+    </form>
+  </details>
+
+  <!-- Confirm what Mitra heard -->
+  <div id="confirmOverlay" class="overlay hidden">
+    <div class="sheet">
+      <p class="big" id="confirmText"></p>
+      <div class="row">
+        <button class="yes" id="confirmYes">✓</button>
+        <button class="no" id="confirmNo">✗</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Medicine reminder -->
+  <div id="reminderOverlay" class="overlay hidden">
+    <div class="sheet">
+      <img id="reminderPhoto" class="pill-photo" alt="">
+      <p class="big" id="reminderName"></p>
+      <p id="reminderNote"></p>
+      <button class="yes wide" id="reminderDone">✓</button>
+    </div>
+  </div>
+
+  <!-- Talk to the doctor -->
+  <div id="doctorOverlay" class="overlay hidden">
+    <div class="sheet">
+      <p class="small">Doctor, please scan to see the full record and add your prescription.</p>
+      <img id="doctorQr" class="qr" alt="QR code for the doctor">
+      <p class="small" id="doctorExpiry"></p>
+      <p class="summary" id="doctorSummary"></p>
+      <button class="ghost" id="doctorRepeat">🔊</button>
+      <button class="ghost" id="doctorClose">✕</button>
+    </div>
+  </div>
+
+  <!-- Show prescription at the medical shop -->
+  <div id="rxOverlay" class="overlay hidden">
+    <div class="sheet">
+      <img id="rxPhoto" class="rx-photo" alt="Prescription">
+      <p class="small" id="rxEmpty"></p>
+      <div id="rxMeds"></div>
+      <button class="ghost" id="rxClose">✕</button>
+    </div>
+  </div>
+
+  <script src="/voice.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

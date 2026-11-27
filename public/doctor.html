@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mitra · Patient record</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="page">
+    <h1>Patient record</h1>
+    <p class="notice">Shared by the patient through Mitra. This link works for a short time only. Mitra repeats what the patient and family recorded; it does not diagnose.</p>
+    <p id="error" class="notice hidden"></p>
+
+    <div id="record" class="hidden">
+      <h2 id="patientName"></h2>
+      <p id="patientInfo" class="muted"></p>
+
+      <h2>In her own words</h2>
+      <ul class="list" id="symptoms"></ul>
+
+      <h2>Current medicines</h2>
+      <p id="adherence" class="muted"></p>
+      <ul class="list" id="meds"></ul>
+
+      <h2>Reports, X-rays and past prescriptions</h2>
+      <div class="gallery" id="docs"></div>
+
+      <h2>Previous doctors</h2>
+      <ul class="list" id="visits"></ul>
+
+      <h2>Add your prescription</h2>
+      <form id="rxForm">
+        <input name="doctor" placeholder="Your name (Dr ...)">
+        <input name="place" placeholder="Clinic / hospital">
+        <input name="note" placeholder="Note (optional)">
+        <input name="file" type="file" accept="image/*,application/pdf" capture="environment" required>
+        <button>Upload prescription photo</button>
+      </form>
+
+      <h2>Add a medicine schedule (optional)</h2>
+      <p class="muted">So Mitra can remind her by voice at the right times.</p>
+      <form id="medForm">
+        <input name="name" placeholder="Medicine name" required>
+        <input name="dose" placeholder="Dose (e.g. 1 tablet)">
+        <input name="times" placeholder="Times, comma separated (e.g. 08:00, 20:00)" required>
+        <input name="days" placeholder="Number of days" inputmode="numeric">
+        <input name="note" placeholder="Note (e.g. after food)">
+        <button>Add</button>
+      </form>
+      <p id="saved" class="muted"></p>
+    </div>
+  </div>
+  <script src="/doctor.js"></script>
+</body>
+</html>

@@ -1,0 +1,285 @@
+// Mitra server. Starts with no secret keys.
+// Optional: SARVAM_API_KEY for better Indian-language speech.
+const express = require('express');
+const multer = require('multer');
+const path = require('path');
+const crypto = require('crypto');
+const QRCode = require('qrcode');
+const store = require('./src/store');
+const sarvam = require('./src/sarvam');
+const { detectIntent, detectYesNo } = require('./src/intent');
+const { spokenSummary, spokenParts, fullRecord } = require('./src/summary');
+
+const PORT = Number(process.env.PORT || 3000);
+const SHARE_MINUTES = Number(process.env.SHARE_MINUTES || 15);
+const PUBLIC_URL = process.env.PUBLIC_URL || '';
+
+// Dates in the server's local time zone (set TZ=Asia/Kolkata in Docker).
+function localDate() {
+  return new Date().toLocaleDateString('en-CA');
+}
+
+const app = express();
+app.use(express.json({ limit: '1mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+app.use('/uploads', express.static(store.UPLOAD_DIR));
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: store.UPLOAD_DIR,
+    filename: (req, file, cb) => cb(null, `${Date.now()}-${store.newId()}${path.extname(file.originalname || '.jpg')}`)
+  }),
+  limits: { fileSize: 15 * 1024 * 1024 }
+});
+const audioUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// ---------- config and record ----------
+
+app.get('/api/config', (req, res) => {
+  res.json({ sarvam: sarvam.hasKey(), shareMinutes: SHARE_MINUTES });
+});
+
+app.get('/api/record', (req, res) => {
+  res.json(fullRecord(store.load()));
+});
+
+app.put('/api/patient', (req, res) => {
+  const allowed = ['name', 'age', 'language', 'familyName', 'familyPhone', 'emergencyNumbers', 'conditions'];
+  const patient = store.update((db) => {
+    allowed.filter((k) => k in req.body).forEach((k) => { db.patient[k] = req.body[k]; });
+    return db.patient;
+  });
+  res.json(patient);
+});
+
+// Family page extras: alerts and the dose log.
+app.get('/api/family', (req, res) => {
+  const db = store.load();
+  res.json({ alerts: [...db.alerts].reverse(), doseLog: [...db.doseLog].reverse().slice(0, 100) });
+});
+
+// ---------- voice understanding ----------
+
+app.post('/api/intent', (req, res) => {
+  res.json(detectIntent(req.body.text));
+});
+
+app.post('/api/yesno', (req, res) => {
+  res.json({ answer: detectYesNo(req.body.text) });
+});
+
+app.post('/api/stt', audioUpload.single('audio'), async (req, res) => {
+  if (!sarvam.hasKey()) return res.status(501).json({ ok: false, reason: 'key not set' });
+  if (!req.file) return res.status(400).json({ ok: false, reason: 'no audio' });
+  const out = await sarvam.speechToText(req.file.buffer, req.file.mimetype, req.body.language);
+  res.status(out.ok ? 200 : 502).json(out);
+});
+
+app.post('/api/tts', async (req, res) => {
+  if (!sarvam.hasKey()) return res.status(501).json({ ok: false, reason: 'key not set' });
+  const out = await sarvam.textToSpeech(String(req.body.text || '').slice(0, 1500), req.body.language);
+  res.status(out.ok ? 200 : 502).json(out);
+});
+
+// ---------- symptoms (things she tells Mitra) ----------
+
+app.post('/api/symptoms', (req, res) => {
+  const text = String(req.body.text || '').trim();
+  if (!text) return res.status(400).json({ error: 'empty' });
+  const entry = store.update((db) => {
+    const s = { id: store.newId(), text, at: store.now() };
+    db.symptoms.push(s);
+    return s;
+  });
+  res.json(entry);
+});
+
+app.delete('/api/symptoms/last', (req, res) => {
+  const removed = store.update((db) => db.symptoms.pop() || null);
+  res.json({ removed });
+});
+
+// ---------- medicines ----------
+
+function cleanTimes(times) {
+  const list = Array.isArray(times) ? times : String(times || '').split(',');
+  return list.map((t) => t.trim()).filter((t) => /^\d{2}:\d{2}$/.test(t)).sort();
+}
+
+app.post('/api/medicines', (req, res) => {
+  const times = cleanTimes(req.body.times);
+  if (!req.body.name || !times.length) return res.status(400).json({ error: 'name and times are needed' });
+  const med = store.update((db) => {
+    const m = {
+      id: store.newId(),
+      name: String(req.body.name).trim(),
+      dose: String(req.body.dose || '').trim(),
+      times,
+      days: Number(req.body.days || 0),
+      startDate: localDate(),
+      note: String(req.body.note || '').trim(),
+      photo: '',
+      addedBy: req.body.addedBy || 'family'
+    };
+    db.medicines.push(m);
+    return m;
+  });
+  res.json(med);
+});
+
+app.post('/api/medicines/:id/photo', upload.single('photo'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'no photo' });
+  const med = store.update((db) => {
+    const m = db.medicines.find((x) => x.id === req.params.id);
+    if (m) m.photo = `/uploads/${req.file.filename}`;
+    return m || null;
+  });
+  if (!med) return res.status(404).json({ error: 'medicine not found' });
+  res.json(med);
+});
+
+app.delete('/api/medicines/:id', (req, res) => {
+  store.update((db) => {
+    const m = db.medicines.find((x) => x.id === req.params.id);
+    if (m) m.stopped = true;
+  });
+  res.json({ ok: true });
+});
+
+// ---------- reminders and dose log ----------
+
+function isMedicineActive(m, dateStr) {
+  if (m.stopped) return false;
+  if (!m.days) return true;
+  const end = new Date(m.startDate);
+  end.setDate(end.getDate() + m.days);
+  return new Date(dateStr) < end;
+}
+
+// What is due today, with status for each slot.
+app.get('/api/today', (req, res) => {
+  const db = store.load();
+  const date = req.query.date || localDate();
+  const slots = [];
+  db.medicines.filter((m) => isMedicineActive(m, date)).forEach((m) => {
+    m.times.forEach((time) => {
+      const log = db.doseLog.find((l) => l.medicineId === m.id && l.date === date && l.time === time);
+      slots.push({ medicineId: m.id, name: m.name, dose: m.dose, photo: m.photo, note: m.note, time, status: log ? log.status : 'due' });
+    });
+  });
+  slots.sort((a, b) => a.time.localeCompare(b.time));
+  res.json({ date, slots });
+});
+
+app.post('/api/doses', (req, res) => {
+  const { medicineId, date, time, status } = req.body;
+  if (!['taken', 'missed'].includes(status)) return res.status(400).json({ error: 'bad status' });
+  const entry = store.update((db) => {
+    const existing = db.doseLog.find((l) => l.medicineId === medicineId && l.date === date && l.time === time);
+    if (existing) existing.status = status;
+    if (existing) return existing;
+    const l = { id: store.newId(), medicineId, date, time, status, at: store.now() };
+    db.doseLog.push(l);
+    return l;
+  });
+  res.json(entry);
+});
+
+// Missed reminder: record an alert for the family. Real SMS/call needs a provider key.
+app.post('/api/alerts', (req, res) => {
+  const alert = store.update((db) => {
+    const a = { id: store.newId(), text: String(req.body.text || 'Alert'), at: store.now() };
+    db.alerts.push(a);
+    return a;
+  });
+  res.json({ ...alert, delivered: false, reason: 'SMS provider key not set; alert saved in family page' });
+});
+
+// ---------- documents: prescriptions, test reports, x-rays ----------
+
+app.post('/api/documents', upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'no file' });
+  const kinds = ['prescription', 'test', 'xray', 'other'];
+  const kind = kinds.includes(req.body.kind) ? req.body.kind : 'other';
+  const doc = store.update((db) => {
+    const d = { id: store.newId(), kind, file: `/uploads/${req.file.filename}`, note: req.body.note || '', by: req.body.by || 'family', at: store.now() };
+    db.documents.push(d);
+    return d;
+  });
+  res.json(doc);
+});
+
+app.post('/api/visits', (req, res) => {
+  const visit = store.update((db) => {
+    const v = { id: store.newId(), doctor: req.body.doctor || '', place: req.body.place || '', note: req.body.note || '', at: store.now() };
+    db.visits.push(v);
+    return v;
+  });
+  res.json(visit);
+});
+
+// ---------- doctor sharing (QR valid for a short time) ----------
+
+function baseUrl(req) {
+  return PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
+}
+
+app.post('/api/share', async (req, res) => {
+  const token = crypto.randomBytes(16).toString('hex');
+  const expiresAt = new Date(Date.now() + SHARE_MINUTES * 60 * 1000).toISOString();
+  store.update((db) => {
+    db.shares = db.shares.filter((s) => new Date(s.expiresAt) > new Date());
+    db.shares.push({ token, expiresAt, createdAt: store.now() });
+  });
+  const url = `${baseUrl(req)}/doctor.html?t=${token}`;
+  const qr = await QRCode.toDataURL(url, { width: 320, margin: 1 });
+  const db = store.load();
+  res.json({ url, qr, expiresAt, spoken: spokenSummary(db), parts: spokenParts(db) });
+});
+
+function checkShare(req, res, next) {
+  const db = store.load();
+  const share = db.shares.find((s) => s.token === req.params.token);
+  if (!share || new Date(share.expiresAt) < new Date()) return res.status(403).json({ error: 'This link has expired. Ask Mitra for a new QR code.' });
+  next();
+}
+
+app.get('/api/doctor/:token', checkShare, (req, res) => {
+  res.json(fullRecord(store.load()));
+});
+
+app.post('/api/doctor/:token/documents', checkShare, upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'no file' });
+  const doc = store.update((db) => {
+    const d = { id: store.newId(), kind: req.body.kind || 'prescription', file: `/uploads/${req.file.filename}`, note: req.body.note || '', by: 'doctor', at: store.now() };
+    db.documents.push(d);
+    if (req.body.doctor) db.visits.push({ id: store.newId(), doctor: req.body.doctor, place: req.body.place || '', note: req.body.note || '', at: store.now() });
+    return d;
+  });
+  res.json(doc);
+});
+
+app.post('/api/doctor/:token/medicines', checkShare, (req, res, next) => {
+  req.body.addedBy = 'doctor';
+  next();
+}, (req, res) => {
+  const times = cleanTimes(req.body.times);
+  if (!req.body.name || !times.length) return res.status(400).json({ error: 'name and times are needed' });
+  const med = store.update((db) => {
+    const m = { id: store.newId(), name: req.body.name, dose: req.body.dose || '', times, days: Number(req.body.days || 0), startDate: localDate(), note: req.body.note || '', photo: '', addedBy: 'doctor' };
+    db.medicines.push(m);
+    return m;
+  });
+  res.json(med);
+});
+
+// ---------- start ----------
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Mitra is running on http://localhost:${PORT}`);
+    console.log(`Sarvam voice: ${sarvam.hasKey() ? 'ON' : 'key not set (using the browser voice instead)'}`);
+  });
+}
+
+module.exports = app;

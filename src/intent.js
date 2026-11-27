@@ -1,0 +1,71 @@
+// Works out what the user wants from what they said.
+// Rule based on purpose: it runs with no API key, in Telugu, Hindi,
+// English and the mixed speech people actually use ("doctor tho matladu").
+// Each rule is a flat list of keywords; the first rule that matches wins.
+
+const RULES = [
+  {
+    intent: 'EMERGENCY',
+    words: ['emergency', 'help me', 'ambulance', 'bachao', 'బచావ్', 'కాపాడండి', 'సహాయం', 'ఎమర్జెన్సీ',
+      'मदद', 'बचाओ', 'एम्बुलेंस']
+  },
+  {
+    intent: 'DOCTOR_MODE',
+    words: ['talk to the doctor', 'talk to doctor', 'tell the doctor', 'doctor tho', 'doctor ki cheppu',
+      'డాక్టర్ తో', 'డాక్టర్‌తో', 'డాక్టర్ గారికి', 'doctor se baat', 'डॉक्टर से बात', 'डॉक्टर को बताओ',
+      'doctor ko batao']
+  },
+  {
+    intent: 'SHOW_PRESCRIPTION',
+    words: ['prescription', 'medical shop', 'pharmacy', 'chit', 'చీటీ', 'ప్రిస్క్రిప్షన్', 'మందుల షాప్',
+      'మెడికల్ షాప్', 'पर्चा', 'पर्ची', 'दवा की दुकान', 'मेडिकल']
+  },
+  {
+    intent: 'LIST_MEDICINES',
+    words: ['what did the doctor say', 'my medicines', 'which tablet', 'which medicine', 'what medicine',
+      'మందులు ఏంటి', 'ఏ మాత్ర', 'ఏ మందు', 'డాక్టర్ ఏం చెప్పారు', 'कौन सी दवा', 'मेरी दवाइयाँ',
+      'डॉक्टर ने क्या कहा']
+  },
+  {
+    intent: 'DONE',
+    words: ['done', 'taken', 'i took', 'took it', 'అయ్యింది', 'వేసుకున్నా', 'వేసుకున్నాను', 'తీసుకున్నా',
+      'हो गया', 'ले ली', 'खा ली', 'ले लिया']
+  }
+];
+
+const YES_WORDS = ['yes', 'yeah', 'ok', 'okay', 'correct', 'right', 'haan', 'ha', 'avunu',
+  'అవును', 'సరే', 'ఔను', 'హా', 'हाँ', 'हां', 'जी', 'ठीक'];
+const NO_WORDS = ['no', 'wrong', 'not', 'kaadu', 'nahi', 'కాదు', 'వద్దు', 'తప్పు', 'नहीं', 'गलत'];
+
+function normalise(text) {
+  return String(text || '').toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function containsAny(text, words) {
+  return words.some((w) => text.includes(w.toLowerCase()));
+}
+
+// Whole-word check for short words like "ha" or "no", so "ha" does not match "happy".
+function hasWord(text, words) {
+  const parts = text.split(' ');
+  return words.some((w) => parts.includes(w.toLowerCase()));
+}
+
+function detectIntent(text) {
+  const t = normalise(text);
+  if (!t) return { intent: 'EMPTY', text: '' };
+  const rule = RULES.find((r) => containsAny(t, r.words));
+  if (rule) return { intent: rule.intent, text: t };
+  return { intent: 'NOTE', text: String(text).trim() };
+}
+
+// Answer to "Is that right?". Returns 'yes', 'no' or 'unclear'.
+function detectYesNo(text) {
+  const t = normalise(text);
+  if (!t) return 'unclear';
+  if (hasWord(t, NO_WORDS)) return 'no';
+  if (hasWord(t, YES_WORDS) || containsAny(t, ['అవును', 'हाँ', 'सही'])) return 'yes';
+  return 'unclear';
+}
+
+module.exports = { detectIntent, detectYesNo, normalise };

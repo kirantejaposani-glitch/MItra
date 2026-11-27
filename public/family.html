@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mitra · Family setup</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="page">
+    <a href="/">← Back to Mitra</a>
+    <h1>Family setup</h1>
+    <p class="muted">For the family member who installs Mitra. The patient never needs this page.</p>
+
+    <h2>Patient</h2>
+    <form id="patientForm">
+      <input name="name" placeholder="What Mitra calls her (e.g. Amma)">
+      <input name="age" placeholder="Age" inputmode="numeric">
+      <select name="language">
+        <option value="te-IN">Telugu</option>
+        <option value="hi-IN">Hindi</option>
+        <option value="en-IN">English</option>
+      </select>
+      <input name="conditions" placeholder="Known conditions (e.g. BP, sugar)">
+      <input name="familyName" placeholder="Family member name">
+      <input name="familyPhone" placeholder="Family phone number" inputmode="tel">
+      <input name="emergencyNumbers" placeholder="Emergency numbers, comma separated (e.g. 108)">
+      <button>Save</button>
+    </form>
+
+    <h2>Medicines</h2>
+    <form id="medForm">
+      <input name="name" placeholder="Medicine name" required>
+      <input name="dose" placeholder="Dose (e.g. 1 tablet, 500 mg)">
+      <input name="times" placeholder="Times, 24-hour, comma separated (e.g. 08:00, 14:00)" required>
+      <input name="days" placeholder="For how many days (empty = no end)" inputmode="numeric">
+      <input name="note" placeholder="Note (e.g. after food)">
+      <button>Add medicine</button>
+    </form>
+    <ul class="list" id="medList"></ul>
+
+    <h2>Prescriptions, tests and X-rays</h2>
+    <form id="docForm">
+      <select name="kind">
+        <option value="prescription">Prescription</option>
+        <option value="test">Blood / lab test</option>
+        <option value="xray">X-ray / scan</option>
+        <option value="other">Other</option>
+      </select>
+      <input name="note" placeholder="Note (e.g. Dr Rao, sugar test)">
+      <input name="file" type="file" accept="image/*,application/pdf" capture="environment" required>
+      <button>Upload</button>
+    </form>
+    <div class="gallery" id="docList"></div>
+
+    <h2>Doctor visits</h2>
+    <form id="visitForm">
+      <input name="doctor" placeholder="Doctor name">
+      <input name="place" placeholder="Hospital / clinic">
+      <input name="note" placeholder="Note">
+      <button>Add visit</button>
+    </form>
+    <ul class="list" id="visitList"></ul>
+
+    <h2>What she told Mitra</h2>
+    <ul class="list" id="symptomList"></ul>
+
+    <h2>Alerts</h2>
+    <p class="notice">Missed-dose alerts are saved here. Sending them by SMS needs an SMS provider key, which is not set in this prototype.</p>
+    <ul class="list" id="alertList"></ul>
+  </div>
+  <script src="/family.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+# Mitra · మిత్ర
+
+**A voice-first medical companion for people who cannot read, type or use apps.**
+Built for the *India Runs on Voice* hackathon (Scaler × Wispr Flow), theme: **Healthcare access**.
+
+Mitra is the patient's voice and memory. An older person, or anyone who cannot read English,
+talks to Mitra in her own language. Mitra remembers what she said, speaks for her in front of
+the doctor, keeps her medical record, and reminds her to take the right tablet by voice and picture.
+
+## The core flow (what this prototype does end to end)
+
+1. **She talks, Mitra remembers.** She holds one button and speaks: *"రెండు రోజులుగా తల తిరుగుతోంది"*
+   ("I have been feeling dizzy for two days"). Mitra reads it back and saves it only after she says "yes".
+2. **At the clinic: "Mitra, talk to the doctor."** Mitra speaks a 30-second summary to the doctor.
+   Its own sentences are in English and her words are played in her language. It also shows a QR code.
+3. **The doctor scans the QR code** and sees her full record: her symptoms in her own words, current
+   medicines, doses taken or missed, past prescriptions, test reports and X-rays, and previous doctors.
+   The link works for 15 minutes only. The doctor uploads a photo of the new prescription and can add the
+   medicine schedule.
+4. **At the medical shop: "Mitra, show the prescription."** Mitra shows the prescription to the pharmacist.
+   The pharmacist takes one photo of each medicine.
+5. **At tablet time** Mitra speaks ("Amma, it is time to take Amlodipine. This tablet.") and shows the photo
+   of the right tablet. She says "done". If she does not answer, Mitra asks again every 5 minutes. After
+   3 tries it marks the dose missed and alerts the family. After a dose, Mitra asks how she feels and
+   saves the answer for the next doctor visit.
+
+Mitra never diagnoses and never gives medical advice. It only repeats what was recorded.
+
+## Run it
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:3000** in Chrome. On a phone, open the same address over your network.
+
+It starts **without any secret keys**. Without keys it uses the browser's own speech recognition and voice,
+which supports Telugu, Hindi and English in Chrome.
+
+Without Docker:
+
+```bash
+npm install
+npm start
+```
+
+### Optional keys
+
+| Variable | What it adds |
+|---|---|
+| `SARVAM_API_KEY` | Better speech recognition and natural voice for Indian languages and accents, using [Sarvam AI](https://dashboard.sarvam.ai). Without it, `/api/stt` and `/api/tts` answer "key not set" and the browser voice is used. |
+| `PUBLIC_URL` | The public address of your server, used inside the doctor's QR code. |
+
+Copy `.env.example` to `.env` and fill in the values.
+
+## Pages
+
+| Page | Who uses it |
+|---|---|
+| `/` | The patient. One microphone button, today's tablets, nothing to read. |
+| `/family.html` | The family member who installs Mitra: language, family phone, medicines, tablet photos, uploads of reports, alerts. |
+| `/doctor.html?t=…` | The doctor, opened only through the QR code. |
+
+The small ⌨ at the bottom left of the patient screen lets you type instead of speaking. It is for testing on
+a computer without a microphone.
+
+## What she can say
+
+| Telugu | Hindi | English | Mitra does |
+|---|---|---|---|
+| డాక్టర్ తో మాట్లాడు | डॉक्टर से बात करो | Talk to the doctor | Spoken summary and QR code |
+| చీటీ చూపించు | पर्चा दिखाओ | Show the prescription | Prescription for the shop |
+| వేసుకున్నాను | ले ली | Done | Marks the tablet as taken |
+| ఏ మాత్ర? | कौन सी दवा? | Which medicine? | Reads her medicines |
+| కాపాడండి | बचाओ | Help | Calls the family |
+| anything else | anything else | anything else | Reads it back and saves it after "yes" |
+
+## How it is built
+
+- **Server:** Node.js and Express (`server.js`). The record is a JSON file plus uploaded photos in `data/`.
+- **Understanding speech:** `src/intent.js` uses simple keyword rules in Telugu, Hindi, English and mixed
+  speech, so it works with no AI key.
+- **Doctor summary:** `src/summary.js`. It only repeats recorded facts.
+- **Voice:** `public/voice.js`. It uses Sarvam AI when a key is set and the browser otherwise.
+- **Tests:** `npm test` checks the intent rules.
+
+## Limits of this prototype
+
+- It holds one patient per installation, and the family page has no login.
+- Missed-dose alerts are saved on the family page. Sending them by SMS or call needs a provider key.
+- The doctor or family types the medicine schedule. Reading handwritten prescriptions automatically is a
+  next step.
+- Next steps: importing records from ABHA, booking lab tests at home, comparing medicine prices,
+  a home-screen shortcut or power-button launch, and learning each user's accent from her corrections.
+
+## License
+
+MIT
