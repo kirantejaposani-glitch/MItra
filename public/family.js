@@ -11,6 +11,19 @@ async function postJson(url, body) {
   return res.json();
 }
 
+// Show a short "Saved" message under a form so the family knows it worked.
+function flash(form, text) {
+  let note = form.querySelector('.saved-note');
+  if (!note) {
+    note = document.createElement('p');
+    note.className = 'saved-note';
+    form.appendChild(note);
+  }
+  note.textContent = text || 'Saved ✓';
+  clearTimeout(note.timer);
+  note.timer = setTimeout(() => { note.textContent = ''; }, 4000);
+}
+
 function li(html) {
   const el = document.createElement('li');
   el.innerHTML = html;
@@ -86,22 +99,25 @@ $('patientForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = formJson(e.target);
   body.emergencyNumbers = body.emergencyNumbers.split(',').map((x) => x.trim()).filter(Boolean);
-  await fetch('/api/patient', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch('/api/patient', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  flash(e.target, res.ok ? 'Saved ✓' : 'Could not save. Is Mitra still running?');
   load();
 });
 
 $('medForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const out = await postJson('/api/medicines', formJson(e.target));
-  if (out.error) return alert(out.error);
+  if (out.error) return flash(e.target, out.error);
   e.target.reset();
+  flash(e.target, `${out.name} added ✓ Reminders at ${out.times.join(', ')}`);
   load();
 });
 
 $('docForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  await fetch('/api/documents', { method: 'POST', body: new FormData(e.target) });
+  const res = await fetch('/api/documents', { method: 'POST', body: new FormData(e.target) });
   e.target.reset();
+  flash(e.target, res.ok ? 'Uploaded ✓' : 'Upload failed');
   load();
 });
 
@@ -109,6 +125,7 @@ $('visitForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   await postJson('/api/visits', formJson(e.target));
   e.target.reset();
+  flash(e.target);
   load();
 });
 
