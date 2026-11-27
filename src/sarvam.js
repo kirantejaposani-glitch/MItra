@@ -4,8 +4,8 @@
 // "key not set" so the front end knows to fall back.
 
 const SARVAM_URL = 'https://api.sarvam.ai';
-const STT_MODEL = process.env.SARVAM_STT_MODEL || 'saarika:v2.5';
-const TTS_MODEL = process.env.SARVAM_TTS_MODEL || 'bulbul:v2';
+const STT_MODEL = process.env.SARVAM_STT_MODEL || 'saaras:v3';
+const TTS_MODEL = process.env.SARVAM_TTS_MODEL || 'bulbul:v3';
 
 function hasKey() {
   return Boolean(process.env.SARVAM_API_KEY);
@@ -40,7 +40,7 @@ async function textToSpeech(text, languageCode) {
   });
   if (!res.ok) return { ok: false, reason: `sarvam tts error ${res.status}` };
   const data = await res.json();
-  const audio = Array.isArray(data.audios) ? data.audios[0] : null;
+  const audio = Array.isArray(data.audios) ? data.audios.join('') : null;
   if (!audio) return { ok: false, reason: 'no audio returned' };
   return { ok: true, audioBase64: audio };
 }
