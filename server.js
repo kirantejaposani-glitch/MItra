@@ -22,6 +22,7 @@ const QRCode = require('qrcode');
 const store = require('./src/store');
 const sarvam = require('./src/sarvam');
 const { detectIntent, detectYesNo } = require('./src/intent');
+const { parseTimes } = require('./src/times');
 const { spokenSummary, spokenParts, fullRecord } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -115,21 +116,23 @@ app.delete('/api/symptoms/last', (req, res) => {
 
 // ---------- medicines ----------
 
-function cleanTimes(times) {
-  const list = Array.isArray(times) ? times : String(times || '').split(',');
-  return list.map((t) => t.trim()).filter((t) => /^\d{2}:\d{2}$/.test(t)).sort();
+// Understands "after lunch", "every 12 hours", "2 times a day", "8 am" and 24-hour times.
+function cleanTimes(body) {
+  return parseTimes(body.times, body.note, body.name);
 }
 
+const TIMES_HELP = 'Please write when to take it, for example: "after lunch, after dinner", "every 12 hours", "2 times a day" or "8 am, 8 pm".';
+
 app.post('/api/medicines', (req, res) => {
-  const times = cleanTimes(req.body.times);
-  if (!req.body.name || !times.length) return res.status(400).json({ error: 'name and times are needed' });
+  const times = cleanTimes(req.body);
+  if (!req.body.name || !times.length) return res.status(400).json({ error: req.body.name ? TIMES_HELP : 'Please write the medicine name.' });
   const med = store.update((db) => {
     const m = {
       id: store.newId(),
       name: String(req.body.name).trim(),
       dose: String(req.body.dose || '').trim(),
       times,
-      days: Number(req.body.days || 0),
+      days: parseInt(String(req.body.days || '0'), 10) || 0,
       startDate: localDate(),
       note: String(req.body.note || '').trim(),
       photo: '',
@@ -277,10 +280,10 @@ app.post('/api/doctor/:token/medicines', checkShare, (req, res, next) => {
   req.body.addedBy = 'doctor';
   next();
 }, (req, res) => {
-  const times = cleanTimes(req.body.times);
-  if (!req.body.name || !times.length) return res.status(400).json({ error: 'name and times are needed' });
+  const times = cleanTimes(req.body);
+  if (!req.body.name || !times.length) return res.status(400).json({ error: req.body.name ? TIMES_HELP : 'Please write the medicine name.' });
   const med = store.update((db) => {
-    const m = { id: store.newId(), name: req.body.name, dose: req.body.dose || '', times, days: Number(req.body.days || 0), startDate: localDate(), note: req.body.note || '', photo: '', addedBy: 'doctor' };
+    const m = { id: store.newId(), name: req.body.name, dose: req.body.dose || '', times, days: parseInt(String(req.body.days || '0'), 10) || 0, startDate: localDate(), note: req.body.note || '', photo: '', addedBy: 'doctor' };
     db.medicines.push(m);
     return m;
   });
