@@ -1,5 +1,19 @@
 // Mitra server. Starts with no secret keys.
 // Optional: SARVAM_API_KEY for better Indian-language speech.
+
+// Read optional settings from a .env file next to this file, if there is one.
+// (Docker passes them in directly; this is for running with "npm start".)
+(function loadEnvFile() {
+  const fs = require('fs');
+  const file = require('path').join(__dirname, '.env');
+  if (!fs.existsSync(file)) return;
+  fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line) => {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!m || process.env[m[1]]) return;
+    process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  });
+})();
+
 const express = require('express');
 const multer = require('multer');
 const path = require('path');
