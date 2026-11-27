@@ -38,8 +38,11 @@
         <button>Upload prescription photo</button>
       </form>
 
-      <h2>Add a medicine schedule (optional)</h2>
-      <p class="muted">So Mitra can remind her by voice at the right times.</p>
+      <h2>Speak the prescription</h2>
+      <p class="muted">Say it the way you would tell the patient. Mitra turns it into voice reminders for her.</p>
+      <div id="rxVoice"></div>
+
+      <h2>Or type a medicine</h2>
       <form id="medForm">
         <input name="name" placeholder="Medicine name" required>
         <input name="dose" placeholder="Dose (e.g. 1 tablet)">
@@ -51,6 +54,7 @@
       <p id="saved" class="muted"></p>
     </div>
   </div>
+  <script src="/rx-voice.js"></script>
   <script src="/doctor.js"></script>
 </body>
 </html>

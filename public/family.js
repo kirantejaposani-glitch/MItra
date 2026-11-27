@@ -129,4 +129,5 @@ $('visitForm').addEventListener('submit', async (e) => {
   load();
 });
 
+setupRxVoice({ containerId: 'rxVoice', saveUrl: '/api/medicines', addedBy: 'family', onSaved: load });
 load();

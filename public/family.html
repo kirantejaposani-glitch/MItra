@@ -29,6 +29,9 @@
     </form>
 
     <h2>Medicines</h2>
+    <p class="muted">Easiest: say or type what the doctor said.</p>
+    <div id="rxVoice"></div>
+    <p class="muted">Or add one by one:</p>
     <form id="medForm">
       <input name="name" placeholder="Medicine name" required>
       <input name="dose" placeholder="Dose (e.g. 1 tablet, 500 mg)">
@@ -69,6 +72,7 @@
     <p class="notice">Missed-dose alerts are saved here. Sending them by SMS needs an SMS provider key, which is not set in this prototype.</p>
     <ul class="list" id="alertList"></ul>
   </div>
+  <script src="/rx-voice.js"></script>
   <script src="/family.js"></script>
 </body>
 </html>

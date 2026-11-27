@@ -23,6 +23,7 @@ const store = require('./src/store');
 const sarvam = require('./src/sarvam');
 const { detectIntent, detectYesNo } = require('./src/intent');
 const { parseTimes } = require('./src/times');
+const { extractMedicines } = require('./src/extract');
 const { spokenSummary, spokenParts, fullRecord } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -142,6 +143,14 @@ app.post('/api/medicines', (req, res) => {
     return m;
   });
   res.json(med);
+});
+
+// Spoken or typed prescription -> medicine schedules (preview only, nothing saved).
+// Mitra reads the result back, and saves through /api/medicines after "yes".
+app.post('/api/medicines/from-speech', async (req, res) => {
+  const text = String(req.body.text || '').slice(0, 2000);
+  if (!text.trim()) return res.status(400).json({ error: 'empty' });
+  res.json(await extractMedicines(text));
 });
 
 app.post('/api/medicines/:id/photo', upload.single('photo'), (req, res) => {

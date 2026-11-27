@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 // What Mitra says, in the patient's language.
 const PHRASES = {
   'te-IN': {
+    medsHeard: 'మందులు: {x}. సరేనా?',
+    medsSaved: 'మందులు సేవ్ చేశాను. సమయానికి గుర్తు చేస్తాను.',
     confirm: 'మీరు చెప్పింది: {x}. సరేనా?',
     saved: 'సేవ్ చేశాను.',
     again: 'సరే, మళ్ళీ చెప్పండి.',
@@ -19,6 +21,8 @@ const PHRASES = {
     missed: 'మాత్ర వేసుకోలేదు. కుటుంబానికి తెలియజేశాను.'
   },
   'hi-IN': {
+    medsHeard: 'दवाइयाँ: {x}. ठीक है?',
+    medsSaved: 'दवाइयाँ सेव कर लीं. समय पर याद दिलाऊँगा.',
     confirm: 'आपने कहा: {x}. ठीक है?',
     saved: 'सेव कर लिया.',
     again: 'ठीक है, फिर से बोलिए.',
@@ -34,6 +38,8 @@ const PHRASES = {
     missed: 'दवा नहीं ली गई. परिवार को बता दिया.'
   },
   'en-IN': {
+    medsHeard: 'Medicines: {x}. Is that right?',
+    medsSaved: 'Medicines saved. I will remind you on time.',
     confirm: 'I heard: {x}. Is that right?',
     saved: 'Saved.',
     again: 'Okay, please say it again.',
@@ -51,8 +57,9 @@ const PHRASES = {
 };
 
 const state = {
-  mode: 'idle',          // idle | confirm | feeling
+  mode: 'idle',          // idle | confirm | confirmMeds | feeling
   pending: '',           // text waiting for "yes"
+  pendingMeds: [],       // medicines waiting for "yes"
   unclearCount: 0,
   failCount: 0,
   record: null,
@@ -91,7 +98,7 @@ async function handleSpeech(text) {
   $('heard').textContent = text || '';
   if (!text) return onNotHeard();
   state.failCount = 0;
-  if (state.mode === 'confirm') return onConfirmAnswer(text);
+  if (state.mode === 'confirm' || state.mode === 'confirmMeds') return onConfirmAnswer(text);
   if (state.reminder) return onReminderAnswer(text);
   if (state.mode === 'feeling') return askConfirm(text);
   const { intent } = await post('/api/intent', { text });
@@ -100,6 +107,7 @@ async function handleSpeech(text) {
   if (intent === 'LIST_MEDICINES') return listMedicines();
   if (intent === 'EMERGENCY') return emergency();
   if (intent === 'DONE') return markLatestDue();
+  if (intent === 'MEDICINE') return askMedicines(text);
   return askConfirm(text);
 }
 
@@ -125,10 +133,41 @@ async function onConfirmAnswer(text) {
   if (answer === 'no') return confirmNo();
   state.unclearCount += 1;
   if (state.unclearCount >= 2) return confirmNo();
+  if (state.mode === 'confirmMeds') return speak(say('medsHeard', state.pendingMeds.map(describeMedicine).join('. ')));
   await speak(say('confirm', state.pending));
 }
 
+// Spoken prescription: work out the schedule, read it back, save after "yes".
+function describeMedicine(m) {
+  return [m.name, m.dose, m.times.join(', '), m.days ? `${m.days} days` : ''].filter(Boolean).join(', ');
+}
+
+async function askMedicines(text) {
+  setStatus('…');
+  const out = await post('/api/medicines/from-speech', { text });
+  if (!out.medicines || !out.medicines.length) return askConfirm(text);
+  state.mode = 'confirmMeds';
+  state.pendingMeds = out.medicines;
+  state.unclearCount = 0;
+  const summary = out.medicines.map(describeMedicine).join('. ');
+  $('confirmText').textContent = summary;
+  show('confirmOverlay', true);
+  await speak(say('medsHeard', summary));
+}
+
+async function saveMedicines() {
+  for (const m of state.pendingMeds) {
+    await post('/api/medicines', { ...m, times: m.times.join(', '), addedBy: 'voice' });
+  }
+  state.mode = 'idle';
+  state.pendingMeds = [];
+  show('confirmOverlay', false);
+  await refreshToday();
+  await speak(say('medsSaved'));
+}
+
 async function confirmYes() {
+  if (state.mode === 'confirmMeds') return saveMedicines();
   await post('/api/symptoms', { text: state.pending });
   state.mode = 'idle';
   state.pending = '';
@@ -139,6 +178,7 @@ async function confirmYes() {
 async function confirmNo() {
   state.mode = 'idle';
   state.pending = '';
+  state.pendingMeds = [];
   show('confirmOverlay', false);
   await speak(say('again'));
 }
@@ -244,7 +284,7 @@ function minutesLate(time) {
 }
 
 function checkReminders() {
-  if (state.reminder || state.mode === 'confirm') return;
+  if (state.reminder || state.mode === 'confirm' || state.mode === 'confirmMeds') return;
   const due = state.today.find((s) => s.status === 'due' && minutesLate(s.time) >= 0 && minutesLate(s.time) <= LATE_LIMIT_MIN && shouldRemind(s));
   if (due) startReminder(due);
 }
@@ -359,7 +399,7 @@ function setHandsFree(on) {
   if (!on) return Voice.stopHandsFree();
   Voice.startHandsFree({
     // Answers like "yes" or "done" need no wake word while Mitra is waiting for them.
-    needAnswer: () => state.mode === 'confirm' || Boolean(state.reminder),
+    needAnswer: () => state.mode === 'confirm' || state.mode === 'confirmMeds' || Boolean(state.reminder),
     onArmed: () => { $('mic').classList.add('listening'); setStatus('…'); }
   });
 }

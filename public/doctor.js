@@ -68,4 +68,5 @@ $('medForm').addEventListener('submit', async (e) => {
   load();
 });
 
+setupRxVoice({ containerId: 'rxVoice', saveUrl: `/api/doctor/${token}/medicines`, addedBy: 'doctor', onSaved: load });
 load();

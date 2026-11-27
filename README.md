@@ -48,7 +48,7 @@ npm start
 
 | Variable | What it adds |
 |---|---|
-| `SARVAM_API_KEY` | Better speech recognition and natural voice for Indian languages and accents, using [Sarvam AI](https://dashboard.sarvam.ai). Without it, `/api/stt` and `/api/tts` answer "key not set" and the browser voice is used. |
+| `SARVAM_API_KEY` | Understanding spoken prescriptions in Telugu/Hindi (Sarvam chat), and better speech recognition and natural voice for Indian languages and accents, using [Sarvam AI](https://dashboard.sarvam.ai). Without it, `/api/stt` and `/api/tts` answer "key not set" and the browser voice is used. |
 | `PUBLIC_URL` | The public address of your server, used inside the doctor's QR code. |
 
 Copy `.env.example` to `.env` and fill in the values.
@@ -78,6 +78,7 @@ a computer without a microphone.
 | వేసుకున్నాను | ले ली | Done | Marks the tablet as taken |
 | ఏ మాత్ర? | कौन सी दवा? | Which medicine? | Reads her medicines |
 | కాపాడండి | बचाओ | Help | Calls the family |
+| డాక్టర్ గారు పారాసిటమాల్ ఇచ్చారు, మధ్యాహ్నం రాత్రి, 5 రోజులు | पैरासिटामोल, दोपहर और रात, 5 दिन | Paracetamol, after lunch and dinner, 5 days | Turns it into a medicine schedule, reads it back, saves after "yes" |
 | anything else | anything else | anything else | Reads it back and saves it after "yes" |
 
 ## How it is built
@@ -93,8 +94,10 @@ a computer without a microphone.
 
 - It holds one patient per installation, and the family page has no login.
 - Missed-dose alerts are saved on the family page. Sending them by SMS or call needs a provider key.
-- The doctor or family types the medicine schedule. Reading handwritten prescriptions automatically is a
-  next step.
+- The doctor, family or patient can **speak the prescription** ("Paracetamol 500 mg after lunch and dinner,
+  5 days"). With `SARVAM_API_KEY` set, Sarvam's chat model (`sarvam-105b`) understands Telugu, Hindi and mixed speech;
+  without a key, simple rules handle clear English. Mitra always reads it back before saving.
+- Reading handwritten prescription photos automatically is a next step.
 - Next steps: importing records from ABHA, booking lab tests at home, comparing medicine prices,
   a home-screen shortcut or power-button launch, and learning each user's accent from her corrections.
 

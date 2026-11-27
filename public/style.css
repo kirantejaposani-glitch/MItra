@@ -87,3 +87,6 @@ body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100vh; }
 .notice { background: #fff3e6; border-left: 4px solid #e39b4a; padding: 10px 12px; border-radius: 8px; }
 .muted { color: #6b8a90; }
 .saved-note { color: var(--ok); font-weight: 600; margin: 4px 0 0; min-height: 20px; }
+.rx-buttons { display: flex; gap: 8px; }
+.rx-buttons button { flex: 1; }
+.rx-voice .dictate { background: var(--blue); }

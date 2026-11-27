@@ -51,11 +51,24 @@ function hasWord(text, words) {
   return words.some((w) => parts.includes(w.toLowerCase()));
 }
 
+// A medicine instruction needs both a medicine word and a timing word,
+// e.g. "Paracetamol, one tablet after lunch and dinner for 5 days".
+const MEDICINE_WORDS = ['tablet', 'tablets', 'capsule', 'syrup', 'mg', 'medicine', 'injection', 'drops',
+  'మాత్ర', 'మాత్రలు', 'టాబ్లెట్', 'మందు', 'మందులు', 'सिरप', 'गोली', 'गोलियाँ', 'दवा', 'दवाई', 'टैबलेट'];
+const TIMING_WORDS = ['morning', 'afternoon', 'evening', 'night', 'breakfast', 'lunch', 'dinner', 'times a day',
+  'every', 'twice', 'once', 'thrice', 'hours', 'days', ' am', ' pm',
+  'ఉదయం', 'మధ్యాహ్నం', 'సాయంత్రం', 'రాత్రి', 'రోజులు', 'సార్లు', 'सुबह', 'दोपहर', 'शाम', 'रात', 'दिन', 'बार'];
+
+function looksLikeMedicine(t) {
+  return containsAny(t, MEDICINE_WORDS) && containsAny(` ${t}`, TIMING_WORDS);
+}
+
 function detectIntent(text) {
   const t = normalise(text);
   if (!t) return { intent: 'EMPTY', text: '' };
   const rule = RULES.find((r) => containsAny(t, r.words));
   if (rule) return { intent: rule.intent, text: t };
+  if (looksLikeMedicine(t)) return { intent: 'MEDICINE', text: String(text).trim() };
   return { intent: 'NOTE', text: String(text).trim() };
 }
 
