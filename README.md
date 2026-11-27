@@ -61,6 +61,11 @@ Copy `.env.example` to `.env` and fill in the values.
 | `/family.html` | The family member who installs Mitra: language, family phone, medicines, tablet photos, uploads of reports, alerts. |
 | `/doctor.html?t=…` | The doctor, opened only through the QR code. |
 
+**Hands-free:** tap **👂 Mitra** once, and from then on she only has to say *"Mitra"* followed by what she
+wants, for example *"మిత్ర, డాక్టర్ తో మాట్లాడు"*. Background talk without the word "Mitra" is ignored. Answers like
+"yes" or "done" need no wake word while Mitra is waiting for them. This works while the Mitra screen is open.
+Waking it with the phone locked needs a native Android app with an on-device wake-word engine, which is a next step.
+
 The small ⌨ at the bottom left of the patient screen lets you type instead of speaking. It is for testing on
 a computer without a microphone.
 

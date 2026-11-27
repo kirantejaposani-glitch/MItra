@@ -59,7 +59,15 @@ const Voice = (() => {
     recorder.start();
   }
 
+  // Button press: pause hands-free listening while the button is used.
   function start() {
+    pauseWake();
+    const original = onText;
+    onText = (text) => {
+      onText = original;
+      resumeWake();
+      original(text);
+    };
     if (useSarvam) return startSarvam().catch(() => onText(''));
     if (SR) return startBrowser();
     onText('');
@@ -103,11 +111,80 @@ const Voice = (() => {
     });
   }
 
-  function speak(text, lang) {
-    const l = lang || language;
-    if (useSarvam) return speakSarvam(text, l).catch(() => speakBrowser(text, l));
-    return speakBrowser(text, l);
+  // ----- hands-free: wake word "Mitra" -----
+  // Listens all the time while the screen is open. When it hears "Mitra",
+  // the rest of the sentence (or the next sentence) is treated as a command.
+  // While Mitra is speaking, listening pauses so it does not hear itself.
+  const WAKE_WORDS = ['mitra', 'mithra', 'meetra', 'mitraa', 'మిత్ర', 'మిత్రా', 'मित्र', 'मित्रा'];
+  let wake = { on: false, rec: null, armed: false, needAnswer: () => false, speaking: false };
+
+  function afterWakeWord(text) {
+    const lower = text.toLowerCase();
+    const word = WAKE_WORDS.find((w) => lower.includes(w));
+    if (!word) return null;
+    return text.slice(lower.indexOf(word) + word.length).replace(/^[\s,.!?]+/, '');
   }
 
-  return { setup, setLanguage, supported, start, stop, speak };
+  function onWakeResult(text) {
+    const rest = afterWakeWord(text);
+    if (rest !== null && rest.length > 1) return onText(rest);
+    if (rest !== null) { wake.armed = true; return wake.onArmed && wake.onArmed(); }
+    // No wake word: only act if Mitra just heard "Mitra", or is waiting for an answer.
+    if (wake.armed || wake.needAnswer()) {
+      wake.armed = false;
+      onText(text);
+    }
+  }
+
+  function wakeListen() {
+    if (!wake.on || wake.speaking || !SR) return;
+    const rec = new SR();
+    rec.lang = language;
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.onresult = (e) => {
+      const r = e.results[e.results.length - 1];
+      if (r.isFinal) onWakeResult(r[0].transcript || '');
+    };
+    rec.onend = () => { if (wake.rec === rec) setTimeout(wakeListen, 300); };
+    rec.onerror = () => {};
+    wake.rec = rec;
+    try { rec.start(); } catch (err) { /* already running */ }
+  }
+
+  function startHandsFree(opts) {
+    wake.on = true;
+    wake.needAnswer = opts.needAnswer || (() => false);
+    wake.onArmed = opts.onArmed;
+    wakeListen();
+  }
+
+  function stopHandsFree() {
+    wake.on = false;
+    const rec = wake.rec;
+    wake.rec = null;
+    if (rec) rec.stop();
+  }
+
+  function pauseWake() {
+    wake.speaking = true;
+    const rec = wake.rec;
+    wake.rec = null;
+    if (rec) rec.abort();
+  }
+
+  function resumeWake() {
+    wake.speaking = false;
+    if (wake.on) setTimeout(wakeListen, 400);
+  }
+
+  async function speak(text, lang) {
+    const l = lang || language;
+    pauseWake();
+    if (useSarvam) await speakSarvam(text, l).catch(() => speakBrowser(text, l));
+    if (!useSarvam) await speakBrowser(text, l);
+    resumeWake();
+  }
+
+  return { setup, setLanguage, supported, start, stop, speak, startHandsFree, stopHandsFree, handsFreeSupported: () => Boolean(SR) };
 })();

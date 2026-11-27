@@ -339,6 +339,38 @@ function bindMic() {
   mic.addEventListener('pointerleave', stop);
 }
 
+// ---------- hands-free: just say "Mitra" ----------
+
+const HANDS_FREE_KEY = 'mitra-hands-free';
+
+function rememberHandsFree(on) {
+  try { localStorage.setItem(HANDS_FREE_KEY, on ? '1' : '0'); } catch (err) { /* storage not available */ }
+}
+
+function savedHandsFree() {
+  try { return localStorage.getItem(HANDS_FREE_KEY) === '1'; } catch (err) { return false; }
+}
+
+function setHandsFree(on) {
+  const btn = $('handsFree');
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', String(on));
+  rememberHandsFree(on);
+  if (!on) return Voice.stopHandsFree();
+  Voice.startHandsFree({
+    // Answers like "yes" or "done" need no wake word while Mitra is waiting for them.
+    needAnswer: () => state.mode === 'confirm' || Boolean(state.reminder),
+    onArmed: () => { $('mic').classList.add('listening'); setStatus('…'); }
+  });
+}
+
+function bindHandsFree() {
+  const btn = $('handsFree');
+  if (!Voice.handsFreeSupported()) return btn.classList.add('hidden');
+  btn.onclick = () => setHandsFree(!btn.classList.contains('on'));
+  if (savedHandsFree()) setHandsFree(true);
+}
+
 function bindButtons() {
   $('confirmYes').onclick = confirmYes;
   $('confirmNo').onclick = confirmNo;
@@ -361,6 +393,7 @@ async function init() {
   Voice.setup({ sarvam: config.sarvam, onText: handleSpeech, language: lang() });
   bindMic();
   bindButtons();
+  bindHandsFree();
   if (!Voice.supported()) setStatus('Voice not supported in this browser. Use Chrome. ⌨');
   await refreshToday();
   setInterval(refreshToday, 20 * 1000);
