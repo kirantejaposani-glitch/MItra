@@ -96,7 +96,7 @@ function factsForDoctor(db) {
   const now = new Date();
   return JSON.stringify({
     today: now.toDateString(),
-    patient: { name: db.patient.name, age: db.patient.age, knownConditions: db.patient.conditions },
+    patient: { name: db.patient.callName || db.patient.name, age: db.patient.age, knownConditions: db.patient.conditions, allergies: db.patient.allergies },
     sheToldMitra: recentSymptoms(db, 30).slice(0, 12).map((s) => ({ when: daysAgo(s.at), words: s.text })),
     currentMedicines: activeMedicines(db).map((m) => ({ name: m.name, dose: m.dose, times: m.times, days: m.days, note: m.note })),
     dosesLast14Days: adherence(db, 14),
@@ -113,6 +113,26 @@ async function doctorSummary(db) {
   return { text: parts.map((p) => p.text).join(' '), parts, source: 'rules' };
 }
 
+// Short daily update for the family (WhatsApp).
+function dailyUpdate(db, date) {
+  const p = db.patient;
+  const who = p.callName || p.name || 'Amma';
+  const lines = [`Mitra update for ${who}, ${new Date().toDateString()}:`];
+  const meds = db.medicines.filter((m) => !m.stopped);
+  const logs = db.doseLog.filter((l) => l.date === date);
+  meds.forEach((m) => m.times.forEach((t) => {
+    const l = logs.find((x) => x.medicineId === m.id && x.time === t);
+    const status = l ? (l.status === 'taken' ? '✅ taken' : '❌ missed') : '⏳ not yet';
+    lines.push(`• ${m.name} ${t}: ${status}`);
+  }));
+  const today = db.symptoms.filter((s) => s.at.slice(0, 10) === date || new Date(s.at).toLocaleDateString('en-CA') === date);
+  if (today.length) lines.push(`She told Mitra: ${today.map((s) => `"${s.text}"`).join('; ')}`);
+  const alerts = db.alerts.filter((a) => new Date(a.at).toLocaleDateString('en-CA') === date);
+  if (alerts.length) lines.push(`Alerts: ${alerts.map((a) => a.text).join('; ')}`);
+  if (lines.length === 1) lines.push('No medicines or notes recorded today.');
+  return lines.join('\n');
+}
+
 // The full record for the doctor page.
 function fullRecord(db) {
   return {
@@ -126,4 +146,4 @@ function fullRecord(db) {
   };
 }
 
-module.exports = { spokenSummary, spokenParts, doctorSummary, fullRecord, recentSymptoms, adherence };
+module.exports = { spokenSummary, spokenParts, doctorSummary, fullRecord, dailyUpdate, recentSymptoms, adherence };

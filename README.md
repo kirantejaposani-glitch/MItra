@@ -81,6 +81,21 @@ dose or time could harm her.
 Mitra never diagnoses and never suggests or changes medicines. Without a key, or with no internet, Mitra uses its
 simple built-in replies.
 
+## Family guidance
+
+On the family page (⚙) the family sets:
+- **How Mitra calls her**, for example *"ఇందిరమ్మ గారు"*. Mitra uses this name in every sentence.
+- **Her conditions and allergies**, **how to talk to her** and **when to alert them**. The AI follows these.
+- **Who to call:** each family member can be chosen for urgent alerts, missed tablets and a daily update.
+  Messages open in WhatsApp, ready to send, so no paid SMS service is needed.
+
+After each tablet, Mitra asks how she is feeling today. The AI then decides how serious her answer is:
+- **Small talk** gets a kind reply, and nothing is saved.
+- **Something worth telling the doctor**: Mitra asks her by voice whether to remind the doctor at her next visit,
+  and saves it if she agrees.
+- **Urgent** (a fall, chest pain, dizziness, or anything the family listed): it is saved and an alert goes to the
+  chosen family members, with big call and WhatsApp buttons on her screen.
+
 ## What she can say
 
 | Telugu | Hindi | English | Mitra does |

@@ -12,21 +12,37 @@
     <h1>Family setup</h1>
     <p class="muted">For the family member who installs Mitra. The patient never needs this page.</p>
 
-    <h2>Patient</h2>
+    <h2>About her</h2>
+    <p class="muted">Mitra follows this when it talks to her and decides when to alert you.</p>
     <form id="patientForm">
-      <input name="name" placeholder="What Mitra calls her (e.g. Amma)">
+      <input name="name" placeholder="Her name (e.g. Indiramma)">
+      <input name="callName" placeholder="How Mitra should call her (e.g. ఇందిరమ్మ గారు)">
       <input name="age" placeholder="Age" inputmode="numeric">
       <select name="language">
         <option value="te-IN">Telugu</option>
         <option value="hi-IN">Hindi</option>
         <option value="en-IN">English</option>
       </select>
-      <input name="conditions" placeholder="Known conditions (e.g. BP, sugar)">
-      <input name="familyName" placeholder="Family member name">
-      <input name="familyPhone" placeholder="Family phone number" inputmode="tel">
+      <input name="conditions" placeholder="Medical conditions (e.g. BP, sugar, knee arthritis)">
+      <input name="allergies" placeholder="Allergies (e.g. penicillin)">
+      <textarea name="talkGuide" rows="3" placeholder="How to talk to her (e.g. speak slowly, she likes to hear about her grandchildren, she gets anxious about hospitals)"></textarea>
+      <textarea name="alertGuide" rows="3" placeholder="When to alert us (e.g. any fall, dizziness, chest pain, sugar feeling low, if she skips food)"></textarea>
+      <input name="familyName" placeholder="Main family member name">
+      <input name="familyPhone" placeholder="Main family phone number" inputmode="tel">
       <input name="emergencyNumbers" placeholder="Emergency numbers, comma separated (e.g. 108)">
       <button>Save</button>
     </form>
+
+    <h2>Who to call</h2>
+    <p class="muted">Choose who gets which alert. Messages open in WhatsApp, ready to send.</p>
+    <div id="contacts"></div>
+    <button type="button" id="addContact" class="ghost">+ Add family member</button>
+    <button type="button" id="saveContacts">Save contacts</button>
+    <p class="saved-note" id="contactsNote"></p>
+
+    <h2>Today's update</h2>
+    <pre id="dailyUpdate" class="update"></pre>
+    <div id="dailySend"></div>
 
     <h2>Medicines</h2>
     <p class="muted">Easiest: say or type what the doctor said.</p>

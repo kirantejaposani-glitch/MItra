@@ -16,7 +16,12 @@ const EMPTY_DB = {
     familyName: '',
     familyPhone: '',
     emergencyNumbers: ['108'],
-    conditions: ''
+    conditions: '',
+    callName: '',          // how Mitra addresses her, e.g. "ఇందిరమ్మ గారు"
+    allergies: '',
+    talkGuide: '',         // family's guidance: how to talk to her
+    alertGuide: '',        // family's guidance: when to alert
+    contacts: []           // { name, relation, phone, urgent, missed, daily }
   },
   symptoms: [],      // { id, text, at }
   medicines: [],     // { id, name, dose, times: ['08:00'], days, startDate, photo, note }
@@ -36,7 +41,8 @@ function load() {
   ensureDirs();
   if (!fs.existsSync(DB_FILE)) return structuredClone(EMPTY_DB);
   const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-  return { ...structuredClone(EMPTY_DB), ...raw };
+  const base = structuredClone(EMPTY_DB);
+  return { ...base, ...raw, patient: { ...base.patient, ...(raw.patient || {}) } };
 }
 
 function save(db) {

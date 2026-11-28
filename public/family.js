@@ -38,13 +38,76 @@ async function load() {
   renderDocs(rec.documents);
   renderList('visitList', rec.visits, (v) => `<span class="when">${fmt(v.at)}</span><span>${v.doctor} ${v.place ? '· ' + v.place : ''} ${v.note}</span>`);
   renderList('symptomList', rec.symptoms, (s) => `<span class="when">${fmt(s.at)}</span><span>${s.text}</span>`);
-  renderList('alertList', full.alerts || [], (a) => `<span class="when">${fmt(a.at)}</span><span>${a.text}</span>`);
+  renderList('alertList', full.alerts || [], (a) => `<span class="when">${fmt(a.at)}</span><span>${a.level === 'urgent' ? '🔴' : '🟠'} ${a.text}</span>`);
+  renderDailyUpdate();
 }
 
 function fillPatient(p) {
   const f = $('patientForm');
-  ['name', 'age', 'language', 'conditions', 'familyName', 'familyPhone'].forEach((k) => { f.elements[k].value = p[k] || ''; });
+  ['name', 'callName', 'age', 'language', 'conditions', 'allergies', 'talkGuide', 'alertGuide', 'familyName', 'familyPhone']
+    .forEach((k) => { f.elements[k].value = p[k] || ''; });
+  renderContacts(p.contacts || []);
   f.elements.emergencyNumbers.value = (p.emergencyNumbers || []).join(', ');
+}
+
+// ---------- contacts: who gets which alert ----------
+
+function waLink(phone, text) {
+  const digits = String(phone).replace(/[^\d]/g, '').replace(/^0/, '');
+  const full = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
+}
+
+function contactRow(c) {
+  const row = document.createElement('div');
+  row.className = 'contact';
+  row.innerHTML = `
+    <input data-k="name" placeholder="Name" value="${c.name || ''}">
+    <input data-k="relation" placeholder="Relation (son, daughter...)" value="${c.relation || ''}">
+    <input data-k="phone" placeholder="Phone" inputmode="tel" value="${c.phone || ''}">
+    <label><input type="checkbox" data-k="urgent" ${c.urgent ? 'checked' : ''}> Urgent alerts</label>
+    <label><input type="checkbox" data-k="missed" ${c.missed ? 'checked' : ''}> Missed tablets</label>
+    <label><input type="checkbox" data-k="daily" ${c.daily ? 'checked' : ''}> Daily update</label>
+    <button type="button" class="ghost remove">Remove</button>`;
+  row.querySelector('.remove').onclick = () => row.remove();
+  return row;
+}
+
+function renderContacts(list) {
+  const box = $('contacts');
+  box.innerHTML = '';
+  list.forEach((c) => box.appendChild(contactRow(c)));
+}
+
+function readContacts() {
+  return [...document.querySelectorAll('#contacts .contact')].map((row) => {
+    const c = {};
+    row.querySelectorAll('[data-k]').forEach((el) => { c[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; });
+    return c;
+  });
+}
+
+$('addContact').onclick = () => $('contacts').appendChild(contactRow({ urgent: true, missed: true, daily: true }));
+$('saveContacts').onclick = async () => {
+  const res = await fetch('/api/patient', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contacts: readContacts() }) });
+  $('contactsNote').textContent = res.ok ? 'Saved ✓' : 'Could not save';
+  load();
+};
+
+async function renderDailyUpdate() {
+  const out = await (await fetch('/api/family/update')).json();
+  $('dailyUpdate').textContent = out.text;
+  const box = $('dailySend');
+  box.innerHTML = '';
+  out.contacts.forEach((c) => {
+    const a = document.createElement('a');
+    a.className = 'button-link';
+    a.target = '_blank';
+    a.href = waLink(c.phone, out.text);
+    a.textContent = `Send to ${c.name} on WhatsApp`;
+    box.appendChild(a);
+  });
+  if (!out.contacts.length) box.innerHTML = '<p class="muted">Tick "Daily update" for a family member above to send this on WhatsApp.</p>';
 }
 
 function renderList(id, items, row) {

@@ -6,15 +6,18 @@ const PHRASES = {
   'te-IN': {
     undone: 'సరే, అది తీసేశాను.',
     nothingToUndo: 'తీసేయడానికి ఏమీ లేదు.',
-    hello: 'నమస్కారం అమ్మా. చెప్పండి, నేను వింటున్నాను.',
+    hello: 'నమస్కారం {name}. చెప్పండి, నేను వింటున్నాను.',
     medsHeard: 'మందులు: {x}. సరేనా?',
     medsSaved: 'మందులు సేవ్ చేశాను. సమయానికి గుర్తు చేస్తాను.',
     confirm: 'మీరు చెప్పింది: {x}. సరేనా?',
     saved: 'సేవ్ చేశాను.',
     again: 'సరే, మళ్ళీ చెప్పండి.',
     notHeard: 'వినిపించలేదు. ఫోన్ దగ్గరగా మళ్ళీ చెప్పండి.',
-    reminder: 'అమ్మా, {x} వేసుకునే సమయం అయ్యింది. ఈ మాత్ర.',
-    doneOk: 'బాగుంది. నమోదు చేశాను. ఇప్పుడు ఎలా ఉంది?',
+    reminder: '{name}, {x} వేసుకునే సమయం అయ్యింది. ఈ మాత్ర.',
+    doneOk: 'బాగుంది {name}. ఈ రోజు మీ ఆరోగ్యం ఎలా ఉంది?',
+    okay: 'సరే {name}.',
+    remindDoctor: 'సరే {name}, డాక్టర్ గారి దగ్గరికి వెళ్ళినప్పుడు ఇది గుర్తు చేస్తాను.',
+    familyTold: 'మీ కుటుంబానికి తెలియజేస్తున్నాను.',
     showRx: 'డాక్టర్ చీటీ ఇదిగో. షాపు వారికి చూపించండి.',
     noRx: 'ఇంకా చీటీ లేదు.',
     meds: 'మీ మందులు: {x}',
@@ -26,15 +29,18 @@ const PHRASES = {
   'hi-IN': {
     undone: 'ठीक है, वो हटा दिया.',
     nothingToUndo: 'हटाने के लिए कुछ नहीं है.',
-    hello: 'नमस्ते अम्मा. बोलिए, मैं सुन रहा हूँ.',
+    hello: 'नमस्ते {name}. बोलिए, मैं सुन रहा हूँ.',
     medsHeard: 'दवाइयाँ: {x}. ठीक है?',
     medsSaved: 'दवाइयाँ सेव कर लीं. समय पर याद दिलाऊँगा.',
     confirm: 'आपने कहा: {x}. ठीक है?',
     saved: 'सेव कर लिया.',
     again: 'ठीक है, फिर से बोलिए.',
     notHeard: 'सुनाई नहीं दिया. फ़ोन के पास फिर से बोलिए.',
-    reminder: 'अम्मा, {x} लेने का समय हो गया. यह वाली गोली.',
-    doneOk: 'बहुत अच्छा. लिख लिया. अब कैसा लग रहा है?',
+    reminder: '{name}, {x} लेने का समय हो गया. यह वाली गोली.',
+    doneOk: 'बहुत अच्छा {name}. आज तबीयत कैसी है?',
+    okay: 'ठीक है {name}.',
+    remindDoctor: 'ठीक है {name}, अगली बार डॉक्टर के पास जाने पर याद दिलाऊँगा.',
+    familyTold: 'आपके परिवार को बता रहा हूँ.',
     showRx: 'यह रहा डॉक्टर का पर्चा. दुकान वाले को दिखाइए.',
     noRx: 'अभी कोई पर्चा नहीं है.',
     meds: 'आपकी दवाइयाँ: {x}',
@@ -46,15 +52,18 @@ const PHRASES = {
   'en-IN': {
     undone: 'Okay, I removed that.',
     nothingToUndo: 'There is nothing to remove.',
-    hello: 'Hello Amma. Tell me, I am listening.',
+    hello: 'Hello {name}. Tell me, I am listening.',
     medsHeard: 'Medicines: {x}. Is that right?',
     medsSaved: 'Medicines saved. I will remind you on time.',
     confirm: 'I heard: {x}. Is that right?',
     saved: 'Saved.',
     again: 'Okay, please say it again.',
     notHeard: 'I could not hear you. Please say it again close to the phone.',
-    reminder: 'Amma, it is time to take {x}. This tablet.',
-    doneOk: 'Good. Noted. How are you feeling now?',
+    reminder: '{name}, it is time to take {x}. This tablet.',
+    doneOk: 'Good, {name}. How are you feeling today?',
+    okay: 'Okay, {name}.',
+    remindDoctor: 'Okay {name}, I will remind the doctor at your next visit.',
+    familyTold: 'I am telling your family now.',
     showRx: 'Here is the prescription. Please show it at the shop.',
     noRx: 'There is no prescription yet.',
     meds: 'Your medicines: {x}',
@@ -84,9 +93,16 @@ const REPEAT_MS = 5 * 60 * 1000;
 const MAX_REMINDS = 3;
 
 function lang() { return (state.record && state.record.patient.language) || 'te-IN'; }
+const DEFAULT_CALL = { 'te-IN': 'అమ్మా', 'hi-IN': 'अम्मा', 'en-IN': 'Amma' };
+
+function callName() {
+  const p = state.record && state.record.patient;
+  return (p && p.callName) || DEFAULT_CALL[lang()] || 'Amma';
+}
+
 function say(key, x) {
   const p = PHRASES[lang()] || PHRASES['en-IN'];
-  return (p[key] || '').replace('{x}', x || '');
+  return (p[key] || '').replace('{x}', x || '').replace('{name}', callName());
 }
 function show(el, on) { $(el).classList.toggle('hidden', !on); }
 function setStatus(text) { $('status').textContent = text; }
@@ -111,7 +127,11 @@ async function handleSpeech(text) {
   state.failCount = 0;
   if (state.mode === 'confirm' || state.mode === 'confirmMeds') return onConfirmAnswer(text);
   if (state.reminder) return onReminderAnswer(text);
-  if (state.mode === 'feeling') return askConfirm(text);
+  if (state.mode === 'feeling') {
+    state.mode = 'idle';
+    if (state.sarvam) return converse(text, 'NOTE', null, 'checkin');
+    return askConfirm(text);
+  }
   const { intent } = await post('/api/intent', { text });
   if (intent === 'DOCTOR_MODE') return openDoctor();
   if (intent === 'SHOW_PRESCRIPTION') return openPrescription();
@@ -132,20 +152,60 @@ function remember(role, content) {
   state.history = state.history.slice(-8);
 }
 
-async function converse(text, intent, pendingNote) {
+async function converse(text, intent, pendingNote, context) {
   setStatus('…');
   $('mic').classList.add('listening');
-  const out = await post('/api/talk', { text, history: state.history, pendingNote }).catch(() => ({ ok: false }));
+  const out = await post('/api/talk', { text, history: state.history, pendingNote, context }).catch(() => ({ ok: false }));
   $('mic').classList.remove('listening');
   if (!out.ok) return fallbackReply(text, intent);
   remember('user', text);
   remember('assistant', out.reply);
+  if (out.action === 'save_note' && pendingNote) return saveNote(pendingNote, out.reply);
+  if (out.action === 'skip_note') return speak(out.reply);
   if (out.action === 'emergency') return emergency();
   if (out.action === 'doctor') return openDoctor();
   if (out.action === 'prescription') return openPrescription();
-  // Symptoms are saved straight away; Mitra's reply already says it noted them.
-  if (out.note) await post('/api/symptoms', { text: out.note });
+  if (out.importance === 'urgent' && out.note) return urgent(out.note, out.reply);
+  // Worth telling the doctor: Mitra has asked her by voice; saved only if she agrees.
+  if (out.importance === 'doctor' && out.note) return askVoiceConfirm(out.note, out.reply);
   await speak(out.reply);
+}
+
+async function saveNote(note, reply) {
+  await post('/api/symptoms', { text: note });
+  await speak(reply || say('saved'));
+}
+
+// Voice-only question (no popup): "Shall I remind the doctor about this?"
+async function askVoiceConfirm(note, reply) {
+  state.mode = 'confirm';
+  state.pending = note;
+  state.pendingFromAi = true;
+  state.unclearCount = 0;
+  await speak(reply);
+}
+
+// Urgent: save it, tell the family, and offer to call them.
+async function urgent(note, reply) {
+  await post('/api/symptoms', { text: note });
+  const alert = await post('/api/alerts', { level: 'urgent', text: `${state.record.patient.callName || state.record.patient.name}: "${note}"` });
+  showFamilyContacts(alert.to || [], `URGENT from Mitra: ${note}`);
+  await speak(reply || say('familyTold'));
+}
+
+// Big buttons to call or WhatsApp the family members chosen for this kind of alert.
+function showFamilyContacts(to, message) {
+  const box = $('alertContacts');
+  box.innerHTML = '';
+  const list = to.length ? to : [{ name: 'Family', phone: state.record.patient.familyPhone }].filter((c) => c.phone);
+  list.forEach((c) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<a class="call" href="tel:${c.phone}">📞 ${c.name}</a>
+      <a class="call wa" target="_blank" href="https://wa.me/${c.phone.replace(/^0/, '91').replace(/^(\d{10})$/, '91$1')}?text=${encodeURIComponent(message)}">WhatsApp</a>`;
+    box.appendChild(row);
+  });
+  show('alertOverlay', true);
 }
 
 // "That's wrong, remove it": deletes the last thing she told Mitra.
@@ -235,19 +295,23 @@ async function saveMedicines() {
 
 async function confirmYes() {
   if (state.mode === 'confirmMeds') return saveMedicines();
+  const fromAi = state.pendingFromAi;
+  state.pendingFromAi = false;
   await post('/api/symptoms', { text: state.pending });
   state.mode = 'idle';
   state.pending = '';
   show('confirmOverlay', false);
-  await speak(say('saved'));
+  await speak(fromAi ? say('remindDoctor') : say('saved'));
 }
 
 async function confirmNo() {
+  const fromAi = state.pendingFromAi;
   state.mode = 'idle';
   state.pending = '';
   state.pendingMeds = [];
+  state.pendingFromAi = false;
   show('confirmOverlay', false);
-  await speak(say('again'));
+  await speak(fromAi ? say('okay') : say('again'));
 }
 
 // ---------- doctor ----------
@@ -400,7 +464,8 @@ async function markTaken() {
 
 async function markMissed(slot) {
   await post('/api/doses', { medicineId: slot.medicineId, date: todayStr(), time: slot.time, status: 'missed' });
-  await post('/api/alerts', { text: `${state.record.patient.name} did not take ${slot.name} (${slot.time}).` });
+  const who = state.record.patient.callName || state.record.patient.name;
+  await post('/api/alerts', { level: 'missed', text: `${who} did not take ${slot.name} (${slot.time}).` });
   await refreshToday();
   await speak(say('missed'));
 }
@@ -490,6 +555,7 @@ function bindButtons() {
   $('doctorClose').onclick = () => show('doctorOverlay', false);
   $('doctorRepeat').onclick = () => speakParts(state.shareParts);
   $('rxClose').onclick = () => show('rxOverlay', false);
+  $('alertClose').onclick = () => show('alertOverlay', false);
   $('typeForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const text = $('typeInput').value;

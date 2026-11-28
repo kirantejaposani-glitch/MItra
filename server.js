@@ -25,7 +25,7 @@ const { detectIntent, detectYesNo } = require('./src/intent');
 const { parseTimes } = require('./src/times');
 const { extractMedicines } = require('./src/extract');
 const { talk } = require('./src/talk');
-const { doctorSummary, fullRecord } = require('./src/summary');
+const { doctorSummary, fullRecord, dailyUpdate } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
 const SHARE_MINUTES = Number(process.env.SHARE_MINUTES || 15);
@@ -60,8 +60,21 @@ app.get('/api/record', (req, res) => {
   res.json(fullRecord(store.load()));
 });
 
+function cleanContacts(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 10).map((c) => ({
+    name: String(c.name || '').trim(),
+    relation: String(c.relation || '').trim(),
+    phone: String(c.phone || '').replace(/[^\d+]/g, ''),
+    urgent: Boolean(c.urgent),
+    missed: Boolean(c.missed),
+    daily: Boolean(c.daily)
+  })).filter((c) => c.name || c.phone);
+}
+
 app.put('/api/patient', (req, res) => {
-  const allowed = ['name', 'age', 'language', 'familyName', 'familyPhone', 'emergencyNumbers', 'conditions'];
+  const allowed = ['name', 'age', 'language', 'familyName', 'familyPhone', 'emergencyNumbers', 'conditions',
+    'callName', 'allergies', 'talkGuide', 'alertGuide', 'contacts'];
+  if ('contacts' in req.body) req.body.contacts = cleanContacts(req.body.contacts);
   const patient = store.update((db) => {
     allowed.filter((k) => k in req.body).forEach((k) => { db.patient[k] = req.body[k]; });
     return db.patient;
@@ -73,6 +86,12 @@ app.put('/api/patient', (req, res) => {
 app.get('/api/family', (req, res) => {
   const db = store.load();
   res.json({ alerts: [...db.alerts].reverse(), doseLog: [...db.doseLog].reverse().slice(0, 100) });
+});
+
+// Today's update for the family, to send on WhatsApp.
+app.get('/api/family/update', (req, res) => {
+  const db = store.load();
+  res.json({ text: dailyUpdate(db, localDate()), contacts: db.patient.contacts.filter((c) => c.daily && c.phone) });
 });
 
 // ---------- voice understanding ----------
@@ -87,7 +106,7 @@ app.post('/api/talk', async (req, res) => {
   const text = String(req.body.text || '').slice(0, 1000);
   if (!text.trim()) return res.status(400).json({ error: 'empty' });
   if (!sarvam.hasKey()) return res.status(501).json({ ok: false, reason: 'key not set' });
-  const out = await talk(store.load(), text, req.body.history, String(req.body.pendingNote || '').slice(0, 300));
+  const out = await talk(store.load(), text, req.body.history, String(req.body.pendingNote || '').slice(0, 300), req.body.context === 'checkin' ? 'checkin' : '');
   if (!out) return res.status(502).json({ ok: false, reason: 'no reply' });
   res.json({ ok: true, ...out });
 });
@@ -240,11 +259,14 @@ app.post('/api/doses', (req, res) => {
 // Missed reminder: record an alert for the family. Real SMS/call needs a provider key.
 app.post('/api/alerts', (req, res) => {
   const alert = store.update((db) => {
-    const a = { id: store.newId(), text: String(req.body.text || 'Alert'), at: store.now() };
+    const level = ['urgent', 'missed'].includes(req.body.level) ? req.body.level : 'missed';
+    const a = { id: store.newId(), level, text: String(req.body.text || 'Alert'), at: store.now() };
     db.alerts.push(a);
     return a;
   });
-  res.json({ ...alert, delivered: false, reason: 'SMS provider key not set; alert saved in family page' });
+  const db = store.load();
+  const to = db.patient.contacts.filter((c) => c[alert.level] && c.phone).map((c) => ({ name: c.name, phone: c.phone }));
+  res.json({ ...alert, to });
 });
 
 // ---------- documents: prescriptions, test reports, x-rays ----------
