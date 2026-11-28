@@ -438,7 +438,7 @@ async function listMedicines() {
   await loadRecord();
   const meds = state.record.medicines;
   if (!meds.length) return speak(say('noMeds'));
-  const list = meds.map((m) => `${m.name}, ${m.times.map(spokenTime).join(', ')}`).join('. ');
+  const list = meds.filter((m) => m.times.length).map((m) => `${m.name}, ${m.times.map(spokenTime).join(', ')}`).join('. ');
   await speak(say('meds', list));
 }
 

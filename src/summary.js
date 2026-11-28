@@ -45,7 +45,7 @@ function closingSentences(db) {
   const out = [];
   const meds = activeMedicines(db);
   if (meds.length) {
-    const list = meds.map((m) => `${m.name}${m.dose ? ` ${m.dose}` : ''} at ${m.times.join(' and ')}`).join('; ');
+    const list = meds.map((m) => `${m.name}${m.dose ? ` ${m.dose}` : ''} ${m.times.length ? `at ${m.times.join(' and ')}` : `only when needed (${m.note || 'as advised'})`}`).join('; ');
     out.push(`She is currently taking: ${list}.`);
   }
   const a = adherence(db, 14);

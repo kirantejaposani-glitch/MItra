@@ -14,7 +14,7 @@ function liveContext(db) {
   const lang = LANGUAGE_NAMES[p.language] || 'Telugu';
   const callName = p.callName || p.name || 'Amma';
   const meds = db.medicines.filter((m) => !m.stopped)
-    .map((m) => `${m.name} ${m.dose || ''}: ${m.times.map((t) => speakTime(t, p.language)).join(', ')}${m.note ? ` (${m.note})` : ''}`);
+    .map((m) => `${m.name} ${m.dose || ''}: ${m.times.length ? m.times.map((t) => speakTime(t, p.language)).join(', ') : 'only when needed, not at fixed times'}${m.note ? ` (${m.note})` : ''}`);
   const system = [
     `You are Mitra, a warm, patient voice companion for ${callName}${p.age ? `, age ${p.age}` : ''}. Always call her "${callName}".`,
     `She may not read or write and may forget things. Speak ${lang} the way a caring grandchild talks: gentle, simple words, 1 or 2 short sentences at a time.`,

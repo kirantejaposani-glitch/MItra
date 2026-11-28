@@ -38,7 +38,7 @@ function systemPrompt(db, now, context) {
     '',
     context === 'checkin' ? 'She has just taken her tablet and you asked how she is feeling today. This is her answer.' : '',
     `Now: ${now.toLocaleString('en-IN', { weekday: 'long', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'long' })}.`,
-    `Her medicines: ${JSON.stringify(db.medicines.filter((m) => !m.stopped).map((m) => ({ name: m.name, dose: m.dose, when: m.times.map((t) => speakTime(t, p.language)), note: m.note })))}`,
+    `Her medicines: ${JSON.stringify(db.medicines.filter((m) => !m.stopped).map((m) => ({ name: m.name, dose: m.dose, when: m.times.length ? m.times.map((t) => speakTime(t, p.language)) : 'only when needed', note: m.note })))}`,
     `What she told you recently: ${JSON.stringify(recentSymptoms(db, 30).slice(0, 8).map((s) => s.text))}`,
     `Known conditions: ${p.conditions || 'not set'}. Allergies: ${p.allergies || 'not set'}.`,
     `Her usual problems (normal for her): ${p.usualProblems || 'not set'}`,
