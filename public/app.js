@@ -208,6 +208,7 @@ async function confirmNo() {
 async function openDoctor() {
   const share = await post('/api/share');
   $('doctorQr').src = share.qr;
+  $('doctorLink').href = share.url;
   $('doctorSummary').textContent = share.spoken;
   $('doctorExpiry').textContent = `Valid until ${new Date(share.expiresAt).toLocaleTimeString()}`;
   state.shareParts = share.parts;
