@@ -594,6 +594,7 @@ async function pollLiveEvents() {
     if (e.type === 'prescription') await showPrescriptionScreen();
     if (e.type === 'urgent') showFamilyContacts(e.to || [], `URGENT from Mitra: ${e.note}`);
     if (e.type === 'emergency') emergency();
+    if (e.type === 'ended' && Live.active()) { Live.stop(); liveEnded(); }
   }
 }
 

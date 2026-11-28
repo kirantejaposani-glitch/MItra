@@ -14,12 +14,14 @@ save symptoms, raise family alerts and show the doctor QR on her screen.
 Run:  python bot.py -t webrtc            (the Mitra server proxies to port 7860)
 Needs SARVAM_API_KEY. MITRA_URL defaults to http://localhost:3000.
 """
+import asyncio
 import os
+import time
 
 import aiohttp
 from dotenv import load_dotenv
 from loguru import logger
-from pipecat.frames.frames import LLMRunFrame
+from pipecat.frames.frames import EndFrame, LLMRunFrame, TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -39,6 +41,8 @@ load_dotenv(override=True)
 MITRA_URL = os.getenv("MITRA_URL", "http://localhost:3000")
 # A warm voice for Telugu / Hindi / English; change with SARVAM_TTS_SPEAKER.
 VOICE = os.getenv("SARVAM_TTS_SPEAKER", "priya")
+# End the conversation after this many seconds with nothing said.
+IDLE_SECONDS = int(os.getenv("LIVE_IDLE_SECONDS", "60"))
 
 
 async def mitra_get(path):
@@ -108,34 +112,57 @@ async def bot(runner_args: RunnerArguments):
         aggregators.assistant(),
     ])
 
-    worker = PipelineWorker(pipeline)
+    # Our own idle rule (below) ends the call; Pipecat's 5-minute one is too long.
+    worker = PipelineWorker(pipeline, idle_timeout_secs=None)
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.add_workers(worker)
 
     # Each finished exchange goes to the Mitra server: it saves symptoms,
     # raises alerts and tells her screen to show the doctor QR, etc.
-    turn = {"user": ""}
+    turn = {"user": "", "last": time.monotonic(), "ended": False}
+
+    @aggregators.user().event_handler("on_user_turn_started")
+    async def on_user_turn_started(aggregator, *args):
+        turn["last"] = time.monotonic()
 
     @aggregators.user().event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(aggregator, strategy, message):
         turn["user"] = (getattr(message, "content", None) or "").strip()
+        turn["last"] = time.monotonic()
 
     @aggregators.assistant().event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):
         said = (getattr(message, "content", None) or "").strip()
+        turn["last"] = time.monotonic()
         if turn["user"]:
             await mitra_post("/api/voice/turn", {"user": turn["user"], "assistant": said})
             turn["user"] = ""
 
+    async def end_when_idle():
+        """Nothing said for IDLE_SECONDS: say goodbye and hang up."""
+        while not turn["ended"]:
+            await asyncio.sleep(5)
+            if time.monotonic() - turn["last"] < IDLE_SECONDS:
+                continue
+            turn["ended"] = True
+            logger.info(f"No talk for {IDLE_SECONDS}s: ending the conversation")
+            await worker.queue_frames([TTSSpeakFrame(ctx["goodbye"])])
+            await asyncio.sleep(6)  # let the goodbye play
+            await mitra_post("/api/voice/ended", {})  # her screen stops listening
+            await worker.queue_frames([EndFrame()])
+
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
         logger.info("She connected")
+        turn["last"] = time.monotonic()
         messages.append({"role": "system", "content": ctx["greeting"]})
         await worker.queue_frames([LLMRunFrame()])
+        asyncio.create_task(end_when_idle())
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
         logger.info("She hung up")
+        turn["ended"] = True
         await runner.cancel()
 
     await runner.run()

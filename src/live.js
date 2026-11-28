@@ -32,7 +32,12 @@ function liveContext(db) {
     `Family guidance on how to talk to her: ${p.talkGuide || 'none'}. When to alert them: ${p.alertGuide || 'none'}.`
   ].join('\n');
   const greeting = `Greet ${callName} warmly in ${lang} in one short sentence and ask how she is today.`;
-  return { system, greeting, language: p.language || 'te-IN' };
+  const goodbye = {
+    'te-IN': `సరే ${callName}, మళ్ళీ మాట్లాడాలంటే బటన్ నొక్కండి.`,
+    'hi-IN': `ठीक है ${callName}, फिर बात करनी हो तो बटन दबाइए.`,
+    'en-IN': `Okay ${callName}, tap the button whenever you want to talk again.`
+  }[p.language] || `సరే ${callName}, మళ్ళీ మాట్లాడాలంటే బటన్ నొక్కండి.`;
+  return { system, greeting, goodbye, language: p.language || 'te-IN' };
 }
 
 const TURN_PROMPT = [

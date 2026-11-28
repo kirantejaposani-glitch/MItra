@@ -133,6 +133,12 @@ app.post('/api/voice/turn', async (req, res) => {
   if (j.action === 'emergency') liveEvent('emergency', {});
 });
 
+// The engine hung up by itself (nobody spoke for a while).
+app.post('/api/voice/ended', (req, res) => {
+  liveEvent('ended', {});
+  res.json({ ok: true });
+});
+
 app.get('/api/voice/events', (req, res) => {
   const since = Number(req.query.since || 0);
   res.json({ events: liveEvents.filter((e) => e.id > since) });
