@@ -26,6 +26,7 @@ const { parseTimes } = require('./src/times');
 const { extractMedicines } = require('./src/extract');
 const { talk } = require('./src/talk');
 const telegram = require('./src/telegram');
+const { profileFromSpeech } = require('./src/profile');
 const { doctorSummary, fullRecord, dailyUpdate } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -81,6 +82,16 @@ app.put('/api/patient', (req, res) => {
     return db.patient;
   });
   res.json(patient);
+});
+
+// Family member describes her by voice -> suggested form values (not saved).
+app.post('/api/patient/from-speech', async (req, res) => {
+  const text = String(req.body.text || '').slice(0, 4000);
+  if (!text.trim()) return res.status(400).json({ error: 'empty' });
+  if (!sarvam.hasKey()) return res.status(501).json({ error: 'Needs the Sarvam key. You can still dictate into each box with Wispr Flow.' });
+  const fields = await profileFromSpeech(text);
+  if (!fields) return res.status(502).json({ error: 'Could not understand. Please try again.' });
+  res.json({ fields });
 });
 
 // Family page extras: alerts and the dose log.

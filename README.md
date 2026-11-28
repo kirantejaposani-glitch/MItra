@@ -84,7 +84,8 @@ simple built-in replies.
 
 ## Family guidance
 
-On the family page (⚙) the family sets:
+On the family page (⚙) the family can simply **talk about her** ("Tell Mitra about her", 🎤): Sarvam's AI fills in
+the form below for them to check and save. Or dictate into any box with Wispr Flow. The page holds:
 - **How Mitra calls her**, for example *"ఇందిరమ్మ గారు"*. Mitra uses this name in every sentence.
 - **Her conditions, allergies and usual problems** (what is normal for her), **how to talk to her** and **when to
   alert them**. The AI follows these and judges what she says against what is normal for her.

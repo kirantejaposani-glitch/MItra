@@ -12,6 +12,17 @@
     <h1>Family setup</h1>
     <p class="muted">For the family member who installs Mitra. The patient never needs this page.</p>
 
+    <h2>Tell Mitra about her</h2>
+    <p class="muted">Just talk, in Telugu, Hindi or English: her name, how to call her, her health, what is normal for her, how to talk to her, when and whom to alert. Mitra fills the form below for you to check. (You can also dictate into any box with Wispr Flow.)</p>
+    <form id="aboutVoice" class="rx-voice">
+      <textarea rows="4" placeholder="e.g. My grandmother is Indiramma, 85. Call her Indiramma garu. She speaks Telugu. She has BP and sugar; knee pain for years is normal for her. Talk softly, she gets scared about hospitals. Alert me if she falls, has chest pain or skips food. I am Kiran, 9xxxxxxxxx."></textarea>
+      <div class="rx-buttons">
+        <button type="button" class="dictate">🎤 Speak</button>
+        <button type="submit">Fill the form</button>
+      </div>
+      <p class="saved-note" id="aboutNote"></p>
+    </form>
+
     <h2>About her</h2>
     <p class="muted">Mitra follows this when it talks to her and decides when to alert you.</p>
     <form id="patientForm">

@@ -144,6 +144,43 @@ async function renderTelegram() {
   };
 }
 
+// ---------- "Tell Mitra about her" by voice ----------
+
+function setupAboutVoice() {
+  const form = $('aboutVoice');
+  const area = form.querySelector('textarea');
+  const dictate = form.querySelector('.dictate');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) dictate.classList.add('hidden');
+  let rec = null;
+  dictate.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR();
+    rec.lang = $('patientForm').elements.language.value || 'te-IN';
+    rec.continuous = true;
+    rec.onresult = (e) => {
+      const r = e.results[e.results.length - 1];
+      if (r.isFinal) area.value = `${area.value} ${r[0].transcript}`.trim();
+    };
+    rec.onend = () => { rec = null; dictate.textContent = '🎤 Speak'; };
+    dictate.textContent = '■ Stop';
+    rec.start();
+  };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!area.value.trim()) return;
+    $('aboutNote').textContent = 'Understanding…';
+    const res = await fetch('/api/patient/from-speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: area.value }) });
+    const out = await res.json();
+    if (!res.ok) { $('aboutNote').textContent = out.error || 'Could not understand.'; return; }
+    const f = $('patientForm');
+    Object.entries(out.fields).filter(([k]) => f.elements[k]).forEach(([k, v]) => { f.elements[k].value = v; });
+    (out.fields.contacts || []).forEach((c) => $('contacts').appendChild(contactRow({ urgent: true, missed: true, daily: true, ...c })));
+    $('aboutNote').textContent = 'Filled ✓ Please check below, then press Save.';
+    f.scrollIntoView({ behavior: 'smooth' });
+  });
+}
+
 async function renderDailyUpdate() {
   const out = await (await fetch('/api/family/update')).json();
   $('dailyUpdate').textContent = out.text;
@@ -212,6 +249,7 @@ $('patientForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = formJson(e.target);
   body.emergencyNumbers = body.emergencyNumbers.split(',').map((x) => x.trim()).filter(Boolean);
+  body.contacts = readContacts();
   const res = await fetch('/api/patient', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   flash(e.target, res.ok ? 'Saved ✓' : 'Could not save. Is Mitra still running?');
   load();
@@ -243,4 +281,5 @@ $('visitForm').addEventListener('submit', async (e) => {
 });
 
 setupRxVoice({ containerId: 'rxVoice', saveUrl: '/api/medicines', addedBy: 'family', onSaved: load });
+setupAboutVoice();
 load();
