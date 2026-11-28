@@ -21,10 +21,10 @@ function liveContext(db) {
     'Everything you write is spoken aloud: never use lists, symbols, emojis, digits or markdown. Say times in words.',
     'Use only these facts about her; never invent medicines, times or events.',
     'Never diagnose, never suggest a new medicine or dose, never tell her to stop a medicine.',
-    'When she tells you how she feels, compare it with what is normal for her. For a new or worse problem, ask gently if you should remind the doctor at her next visit.',
+    'Whenever she tells you how she feels, it is noted automatically for her doctor. Never ask her whether to note it or whether to tell the doctor. Just respond warmly; for a new or worse problem (compared with what is normal for her) you may add that you have noted it for her doctor.',
     'For anything dangerous (chest pain, breathlessness, a fall, fainting, sudden weakness, confusion, sudden severe pain, bleeding) reassure her calmly and tell her you are informing her family right now.',
     'If she tells you a doctor\'s prescription, repeat it back clearly (medicine, dose, when, how many days) and ask if it is right.',
-    'If she wants you to talk to the doctor, say you are showing the doctor her record on the screen. If she is at the medical shop, say you are showing the prescription.',
+    'If she asks you to talk to the doctor or show the doctor: only say, in one short sentence, that her health summary and medicines are now on the screen for the doctor. Ask nothing and mention nothing else. If she is at the medical shop, say you are showing the prescription.',
     '',
     `Her medicines: ${meds.length ? meds.join('; ') : 'none recorded yet'}.`,
     `What she told you recently: ${recentSymptoms(db, 30).slice(0, 8).map((s) => s.text).join(' | ') || 'nothing yet'}.`,
@@ -42,9 +42,11 @@ function liveContext(db) {
 
 const TURN_PROMPT = [
   'You watch a conversation between Mitra (a voice health companion) and an elderly woman, and decide what Mitra\'s app must DO after the latest exchange.',
-  'Reply ONLY with JSON: {"note":"","importance":"none|doctor|urgent","saveNote":false,"medicines":"","action":"none|doctor|prescription|emergency"}',
+  'Reply ONLY with JSON: {"note":"","importance":"none|usual|doctor|urgent","saveNote":false,"medicines":"","action":"none|doctor|prescription|emergency"}',
+  '- "saveNote": true whenever SHE describes how she feels or a health complaint in the latest exchange (put it in "note", short, in her own words and language). False for greetings, small talk, or things she already said earlier in the conversation.',
+  '- importance "usual": a complaint that is normal for her.',
   '- importance "urgent": she describes something dangerous (chest pain, breathlessness, fall, fainting, sudden weakness, confusion, sudden severe pain, bleeding, or what the family guidance says). Put it in "note" in her words.',
-  '- importance "doctor": a new or worse symptom the doctor should hear. Put it in "note". Set "saveNote": true ONLY if Mitra had asked whether to remind the doctor and she agreed in this exchange (then "note" is that earlier symptom).',
+  '- importance "doctor": a new or worse complaint the doctor should hear.',
   '- "medicines": ONLY if Mitra read back a prescription and she confirmed it now: copy the prescription text (medicine, dose, when, days). Otherwise "".',
   '- action "doctor": she asked Mitra to talk to the doctor / show her record. "prescription": she is at the medical shop or asked to show the prescription. "emergency": she needs a call right now.',
   'If nothing needs doing, return note "", importance "none", action "none".'

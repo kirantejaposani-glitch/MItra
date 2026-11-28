@@ -15,8 +15,16 @@ const Live = (() => {
     });
   }
 
+  let starting = false;
+
   async function start(onState) {
-    if (pc) return;
+    // Saying "Mitra" can be heard twice in a row: never open two conversations.
+    if (pc || starting) return;
+    starting = true;
+    try { await open(onState); } finally { starting = false; }
+  }
+
+  async function open(onState) {
     onState('connecting');
     mic = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
@@ -51,5 +59,5 @@ const Live = (() => {
     mic = null;
   }
 
-  return { start, stop, active: () => Boolean(pc) };
+  return { start, stop, active: () => Boolean(pc) || starting };
 })();

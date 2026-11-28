@@ -501,8 +501,8 @@ function renderToday() {
   box.appendChild(card);
 }
 
-// Only ring for doses from the last 3 hours; older ones just stay on the cards.
-const LATE_LIMIT_MIN = 180;
+// Only ring for doses from the last 90 minutes; older ones are left for the family to see.
+const LATE_LIMIT_MIN = 90;
 
 function minutesLate(time) {
   const [h, m] = time.split(':').map(Number);
@@ -510,9 +510,12 @@ function minutesLate(time) {
   return d.getHours() * 60 + d.getMinutes() - (h * 60 + m);
 }
 
+// Rings only for the dose shown on her screen, once its time has come.
 function checkReminders() {
   if (state.reminder || state.mode === 'confirm' || state.mode === 'confirmMeds') return;
-  const due = state.today.find((s) => s.status === 'due' && minutesLate(s.time) >= 0 && minutesLate(s.time) <= LATE_LIMIT_MIN && shouldRemind(s));
+  const group = nextGroup();
+  if (!group || minutesLate(group.time) < 0) return;
+  const due = group.slots.find((s) => s.status === 'due' && shouldRemind(s));
   if (due) startReminder(due);
 }
 

@@ -5,9 +5,12 @@
 //   node scripts/seed-demo.js
 //
 // - Makes a backup of data/db.json first.
-// - Keeps what the family already filled in (name, contacts, guidance...);
-//   only empty fields are filled.
-// - Safe to run again: old sample items are replaced, not duplicated.
+// - Gives a CLEAN demo record: her health details, medicines, documents,
+//   visits, notes and dose history are replaced by the sample ones.
+//   Kept as they are: her age, family contacts, Telegram and daily-update time.
+// - Adds two weeks of doses (mostly taken, two missed) and marks today's
+//   earlier doses as taken, so the screen starts at the next real dose.
+// - Safe to run again.
 // All documents and photos are marked SAMPLE: this is demo data, not a real record.
 const fs = require('fs');
 const path = require('path');
@@ -74,17 +77,20 @@ const dbFile = path.join(store.DATA_DIR, 'db.json');
 const backup = path.join(store.DATA_DIR, `db.backup-${Date.now()}.json`);
 fs.copyFileSync(dbFile, backup);
 
-store.update((db) => {
-  // Fill only what the family has not filled yet.
-  Object.entries(PATIENT).forEach(([key, value]) => {
-    if (!db.patient[key] || db.patient[key] === 'Amma') db.patient[key] = value;
-  });
+const localDay = (d) => d.toLocaleDateString('en-CA');
+const hhmm = (d) => d.toTimeString().slice(0, 5);
 
-  // Replace earlier sample items, keep everything else.
-  db.visits = db.visits.filter((v) => !v.demo);
-  db.documents = db.documents.filter((d) => !d.demo);
-  db.medicines = db.medicines.filter((m) => !m.demo);
-  db.symptoms = db.symptoms.filter((s) => !s.demo);
+store.update((db) => {
+  Object.assign(db.patient, PATIENT);
+
+  // Clean slate for everything health-related.
+  db.visits = [];
+  db.documents = [];
+  db.medicines = [];
+  db.symptoms = [];
+  db.doseLog = [];
+  db.alerts = [];
+  db.shares = [];
 
   VISITS.forEach((v) => db.visits.push({ id: store.newId(), ...v, demo: true }));
   db.visits.sort((a, b) => new Date(a.at) - new Date(b.at));
@@ -93,6 +99,18 @@ store.update((db) => {
   SYMPTOMS.forEach((s) => db.symptoms.push({
     id: store.newId(), text: s.text, at: new Date(Date.now() - s.daysAgo * 86400000).toISOString(), demo: true
   }));
+
+  // Two weeks of doses: all taken except two; today, everything before now is taken.
+  const now = new Date();
+  const missed = new Set(['5|Donepezil|21:00', '9|Paracetamol|20:30']);
+  for (let daysAgo = 13; daysAgo >= 0; daysAgo -= 1) {
+    const day = new Date(now.getTime() - daysAgo * 86400000);
+    db.medicines.forEach((m) => m.times.forEach((time) => {
+      if (daysAgo === 0 && time >= hhmm(now)) return;
+      const status = missed.has(`${daysAgo}|${m.name}|${time}`) ? 'missed' : 'taken';
+      db.doseLog.push({ id: store.newId(), medicineId: m.id, date: localDay(day), time, status, at: day.toISOString() });
+    }));
+  }
 });
 
 const db = store.load();

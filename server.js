@@ -107,7 +107,7 @@ app.post('/api/voice/turn', async (req, res) => {
   const who = db.patient.callName || db.patient.name;
   const note = String(j.note || '').trim();
   if (j.importance === 'urgent' && note) {
-    store.update((d) => { d.symptoms.push({ id: store.newId(), text: note, at: store.now() }); });
+    addSymptom(note);
     const alert = store.update((d) => {
       const a = { id: store.newId(), level: 'urgent', text: `${who}: "${note}"`, at: store.now() };
       d.alerts.push(a);
@@ -117,8 +117,9 @@ app.post('/api/voice/turn', async (req, res) => {
     const to = db.patient.contacts.filter((c) => c.urgent && c.phone).map((c) => ({ name: c.name, phone: c.phone }));
     liveEvent('urgent', { note, to });
   }
-  if (j.importance === 'doctor' && j.saveNote && note) {
-    store.update((d) => { d.symptoms.push({ id: store.newId(), text: note, at: store.now() }); });
+  // Every health complaint is saved automatically for the doctor (no questions asked).
+  if (j.importance !== 'urgent' && j.saveNote && note) {
+    addSymptom(note);
     liveEvent('refresh', {});
   }
   if (j.medicines) {
@@ -287,19 +288,24 @@ app.get('/api/voice-test', async (req, res) => {
 
 // ---------- symptoms (things she tells Mitra) ----------
 
-app.post('/api/symptoms', (req, res) => {
-  const text = String(req.body.text || '').trim();
-  if (!text) return res.status(400).json({ error: 'empty' });
-  // Same note again within a day: keep the first one, do not save twice.
+// Same note again within a day (ignoring spaces and punctuation): keep the first one.
+const noteKey = (t) => String(t).toLowerCase().replace(/[\s.,!?।'"]+/g, '');
+
+function addSymptom(text) {
   const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-  const entry = store.update((db) => {
-    const same = db.symptoms.find((x) => x.text.trim() === text && new Date(x.at).getTime() > dayAgo);
+  return store.update((db) => {
+    const same = db.symptoms.find((x) => noteKey(x.text) === noteKey(text) && new Date(x.at).getTime() > dayAgo);
     if (same) return { ...same, duplicate: true };
     const s = { id: store.newId(), text, at: store.now() };
     db.symptoms.push(s);
     return s;
   });
-  res.json(entry);
+}
+
+app.post('/api/symptoms', (req, res) => {
+  const text = String(req.body.text || '').trim();
+  if (!text) return res.status(400).json({ error: 'empty' });
+  res.json(addSymptom(text));
 });
 
 app.delete('/api/symptoms/last', (req, res) => {
