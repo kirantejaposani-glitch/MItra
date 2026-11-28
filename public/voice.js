@@ -143,6 +143,8 @@ const Voice = (() => {
 
   function onWakeResult(text) {
     const rest = afterWakeWord(text);
+    // Live mode: "Mitra" just opens a live conversation.
+    if (rest !== null && wake.onWake) return wake.onWake();
     if (rest !== null && rest.length > 1) return onText(rest);
     if (rest !== null) { wake.armed = true; return wake.onArmed && wake.onArmed(); }
     // No wake word: only act if Mitra just heard "Mitra", or is waiting for an answer.
@@ -172,7 +174,8 @@ const Voice = (() => {
     wake.on = true;
     wake.needAnswer = opts.needAnswer || (() => false);
     wake.onArmed = opts.onArmed;
-    wakeListen();
+    wake.onWake = opts.onWake || null;
+    if (!wake.rec) wakeListen();
   }
 
   function stopHandsFree() {

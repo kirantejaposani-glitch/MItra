@@ -568,11 +568,12 @@ async function toggleLive() {
     return liveEnded();
   }
   liveSince = Date.now();
+  Voice.stopHandsFree();
   await Live.start((s) => {
     if (s === 'live') { $('mic').classList.add('listening'); setStatus(say('liveOn')); }
     if (s === 'connecting') setStatus('…');
     if (s === 'ended') liveEnded();
-  }).catch(() => { setStatus('…'); state.live = false; });
+  }).catch(() => { setStatus('…'); resumeWakeWord(); });
   clearInterval(livePoll);
   livePoll = setInterval(pollLiveEvents, 1500);
 }
@@ -582,6 +583,12 @@ function liveEnded() {
   $('mic').classList.remove('listening');
   setStatus(say('liveOff'));
   refreshToday();
+  // Conversation over: listen for "Mitra" again.
+  setTimeout(resumeWakeWord, 1500);
+}
+
+function resumeWakeWord() {
+  if ($('handsFree').classList.contains('on') && !Live.active() && !document.hidden) setHandsFree(true);
 }
 
 // What Mitra decided during the conversation: show the doctor QR, the prescription, call buttons...
@@ -603,7 +610,6 @@ function bindMic() {
   if (state.live) {
     // Live mode: tap once to start talking, tap again to end. No holding.
     mic.addEventListener('click', (e) => { e.preventDefault(); toggleLive(); });
-    $('handsFree').classList.add('hidden');
     return;
   }
   const start = (e) => {
@@ -629,7 +635,10 @@ function rememberHandsFree(on) {
 }
 
 function savedHandsFree() {
-  try { return localStorage.getItem(HANDS_FREE_KEY) === '1'; } catch (err) { return false; }
+  try {
+    const v = localStorage.getItem(HANDS_FREE_KEY);
+    return v === '1' || (v === null && state.live); // live mode: on unless turned off
+  } catch (err) { return Boolean(state.live); }
 }
 
 function setHandsFree(on) {
@@ -638,6 +647,10 @@ function setHandsFree(on) {
   btn.setAttribute('aria-pressed', String(on));
   rememberHandsFree(on);
   if (!on) return Voice.stopHandsFree();
+  if (state.live) {
+    // Saying "Mitra" starts a live conversation; inside it no wake word is needed.
+    return Voice.startHandsFree({ onWake: () => { if (!Live.active()) toggleLive(); } });
+  }
   Voice.startHandsFree({
     // Answers like "yes" or "done" need no wake word while Mitra is waiting for them.
     needAnswer: () => state.mode === 'confirm' || state.mode === 'confirmMeds' || Boolean(state.reminder),
@@ -653,7 +666,7 @@ function bindHandsFree() {
   // Only listen while this screen is in front, so it never answers someone using another page.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return Voice.stopHandsFree();
-    if (btn.classList.contains('on')) setHandsFree(true);
+    if (btn.classList.contains('on') && !Live.active()) setHandsFree(true);
   });
 }
 
