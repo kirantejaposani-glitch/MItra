@@ -131,9 +131,14 @@ async def bot(runner_args: RunnerArguments):
     # raises alerts and tells her screen to show the doctor QR, etc.
     turn = {"user": "", "last": time.monotonic(), "ended": False}
 
+    @stt.event_handler("on_speech_started")
+    async def on_speech_started(service, *args):
+        logger.info("🎤 Sarvam heard her start speaking")
+
     @aggregators.user().event_handler("on_user_turn_started")
     async def on_user_turn_started(aggregator, *args):
         turn["last"] = time.monotonic()
+        logger.info("✋ Her turn started: Mitra should stop talking now")
 
     @aggregators.user().event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(aggregator, strategy, message):
