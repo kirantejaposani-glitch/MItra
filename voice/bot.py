@@ -78,11 +78,20 @@ async def bot(runner_args: RunnerArguments):
     )
     tts = SarvamTTSService(
         api_key=os.getenv("SARVAM_API_KEY"),
-        settings=SarvamTTSService.Settings(model="bulbul:v3", voice=VOICE, language=language),
+        settings=SarvamTTSService.Settings(
+            model="bulbul:v3", voice=VOICE, language=language,
+            min_buffer_size=30,  # start speaking sooner (Sarvam minimum)
+        ),
     )
     llm = SarvamLLMService(
         api_key=os.getenv("SARVAM_API_KEY"),
-        settings=SarvamLLMService.Settings(model="sarvam-105b", reasoning_effort="low"),
+        settings=SarvamLLMService.Settings(
+            model="sarvam-105b",
+            # Sarvam production guide: "none" turns thinking OFF for voice
+            # (first word in ~0.3 s instead of ~9 s). "low" still thinks.
+            reasoning_effort="none",
+            max_tokens=200,
+        ),
     )
 
     messages = [{"role": "system", "content": ctx["system"]}]
