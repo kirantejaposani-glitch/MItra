@@ -133,14 +133,35 @@ async function onConfirmAnswer(text) {
   if (answer === 'no') return confirmNo();
   state.unclearCount += 1;
   if (state.unclearCount >= 2) return confirmNo();
-  if (state.mode === 'confirmMeds') return speak(say('medsHeard', state.pendingMeds.map(describeMedicine).join('. ')));
+  if (state.mode === 'confirmMeds') return speak(say('medsHeard', spokenMeds()));
   await speak(say('confirm', state.pending));
 }
 
 // Spoken prescription: work out the schedule, read it back, save after "yes".
-function describeMedicine(m) {
-  return [m.name, m.dose, m.times.join(', '), m.days ? `${m.days} days` : ''].filter(Boolean).join(', ');
+// Times are spoken the way people say them: "ఉదయం 8 గంటలకు", not "08:00".
+const PARTS_OF_DAY = {
+  'te-IN': { morning: 'ఉదయం', afternoon: 'మధ్యాహ్నం', evening: 'సాయంత్రం', night: 'రాత్రి', at: 'గంటలకు', days: 'రోజులు' },
+  'hi-IN': { morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम', night: 'रात', at: 'बजे', days: 'दिन' },
+  'en-IN': { morning: 'morning', afternoon: 'afternoon', evening: 'evening', night: 'night', at: "o'clock", days: 'days' }
+};
+
+function spokenTime(t) {
+  const words = PARTS_OF_DAY[lang()] || PARTS_OF_DAY['en-IN'];
+  const [h, m] = t.split(':').map(Number);
+  const part = h < 12 ? words.morning : h < 16 ? words.afternoon : h < 20 ? words.evening : words.night;
+  const hour12 = h % 12 || 12;
+  const mins = m === 30 ? '½' : m ? `:${String(m).padStart(2, '0')}` : '';
+  return `${part} ${hour12}${mins} ${words.at}`;
 }
+
+function describeMedicine(m, spoken) {
+  const words = PARTS_OF_DAY[lang()] || PARTS_OF_DAY['en-IN'];
+  const times = spoken ? m.times.map(spokenTime).join(', ') : m.times.join(', ');
+  const days = m.days ? `${m.days} ${spoken ? words.days : 'days'}` : '';
+  return [m.name, m.dose, times, days].filter(Boolean).join(', ');
+}
+
+const spokenMeds = () => state.pendingMeds.map((m) => describeMedicine(m, true)).join('. ');
 
 async function askMedicines(text) {
   setStatus('…');
@@ -149,10 +170,9 @@ async function askMedicines(text) {
   state.mode = 'confirmMeds';
   state.pendingMeds = out.medicines;
   state.unclearCount = 0;
-  const summary = out.medicines.map(describeMedicine).join('. ');
-  $('confirmText').textContent = summary;
+  $('confirmText').textContent = out.medicines.map((m) => describeMedicine(m, false)).join('. ');
   show('confirmOverlay', true);
-  await speak(say('medsHeard', summary));
+  await speak(say('medsHeard', spokenMeds()));
 }
 
 async function saveMedicines() {
