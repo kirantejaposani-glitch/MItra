@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 // What Mitra says, in the patient's language.
 const PHRASES = {
   'te-IN': {
+    liveOn: 'మాట్లాడండి, నేను వింటున్నాను. ముగించాలంటే మళ్ళీ నొక్కండి.',
+    liveOff: 'సరే, తర్వాత మాట్లాడుకుందాం.',
     hold: 'ఆఁ, ఒక్క నిమిషం.',
     undone: 'సరే, అది తీసేశాను.',
     nothingToUndo: 'తీసేయడానికి ఏమీ లేదు.',
@@ -28,6 +30,8 @@ const PHRASES = {
     missed: 'మాత్ర వేసుకోలేదు. కుటుంబానికి తెలియజేశాను.'
   },
   'hi-IN': {
+    liveOn: 'बोलिए, मैं सुन रहा हूँ. खत्म करने के लिए फिर दबाइए.',
+    liveOff: 'ठीक है, बाद में बात करते हैं.',
     hold: 'हाँ, एक मिनट.',
     undone: 'ठीक है, वो हटा दिया.',
     nothingToUndo: 'हटाने के लिए कुछ नहीं है.',
@@ -52,6 +56,8 @@ const PHRASES = {
     missed: 'दवा नहीं ली गई. परिवार को बता दिया.'
   },
   'en-IN': {
+    liveOn: 'Talk to me, I am listening. Tap again to end.',
+    liveOff: 'Okay, talk to you later.',
     hold: 'Hmm, one moment.',
     undone: 'Okay, I removed that.',
     nothingToUndo: 'There is nothing to remove.',
@@ -347,6 +353,26 @@ async function confirmNo() {
 
 // ---------- doctor ----------
 
+async function showDoctorScreen() {
+  const share = await post('/api/share');
+  $('doctorQr').src = share.qr;
+  $('doctorLink').href = share.url;
+  $('doctorSummary').textContent = share.spoken;
+  $('doctorExpiry').textContent = `Valid until ${new Date(share.expiresAt).toLocaleTimeString()}`;
+  state.shareParts = share.parts;
+  show('doctorOverlay', true);
+}
+
+async function showPrescriptionScreen() {
+  await loadRecord();
+  const rx = state.record.documents.find((d) => d.kind === 'prescription');
+  $('rxPhoto').src = rx ? rx.file : '';
+  $('rxPhoto').classList.toggle('hidden', !rx);
+  $('rxEmpty').textContent = rx ? '' : say('noRx');
+  renderPharmacistPhotos();
+  show('rxOverlay', true);
+}
+
 async function openDoctor() {
   setStatus('…');
   $('mic').classList.add('listening');
@@ -473,6 +499,7 @@ async function startReminder(slot) {
   $('reminderNote').textContent = slot.note || '';
   show('reminderOverlay', true);
   if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
+  if (Live.active()) return; // she is talking with Mitra: show it, do not speak over it
   await speak(say('reminder', slot.name));
 }
 
@@ -530,8 +557,54 @@ async function loadRecord() {
   document.documentElement.lang = lang().slice(0, 2);
 }
 
+// ---------- live conversation (voice engine running) ----------
+
+let liveSince = Date.now();
+let livePoll = null;
+
+async function toggleLive() {
+  if (Live.active()) {
+    Live.stop();
+    return liveEnded();
+  }
+  liveSince = Date.now();
+  await Live.start((s) => {
+    if (s === 'live') { $('mic').classList.add('listening'); setStatus(say('liveOn')); }
+    if (s === 'connecting') setStatus('…');
+    if (s === 'ended') liveEnded();
+  }).catch(() => { setStatus('…'); state.live = false; });
+  clearInterval(livePoll);
+  livePoll = setInterval(pollLiveEvents, 1500);
+}
+
+function liveEnded() {
+  clearInterval(livePoll);
+  $('mic').classList.remove('listening');
+  setStatus(say('liveOff'));
+  refreshToday();
+}
+
+// What Mitra decided during the conversation: show the doctor QR, the prescription, call buttons...
+async function pollLiveEvents() {
+  const out = await api(`/api/voice/events?since=${liveSince}`).catch(() => ({ events: [] }));
+  for (const e of out.events) {
+    liveSince = Math.max(liveSince, e.id);
+    if (e.type === 'refresh') { await loadRecord(); refreshToday(); }
+    if (e.type === 'doctor') await showDoctorScreen();
+    if (e.type === 'prescription') await showPrescriptionScreen();
+    if (e.type === 'urgent') showFamilyContacts(e.to || [], `URGENT from Mitra: ${e.note}`);
+    if (e.type === 'emergency') emergency();
+  }
+}
+
 function bindMic() {
   const mic = $('mic');
+  if (state.live) {
+    // Live mode: tap once to start talking, tap again to end. No holding.
+    mic.addEventListener('click', (e) => { e.preventDefault(); toggleLive(); });
+    $('handsFree').classList.add('hidden');
+    return;
+  }
   const start = (e) => {
     e.preventDefault();
     mic.classList.add('listening');
@@ -603,6 +676,7 @@ function bindButtons() {
 async function init() {
   const config = await api('/api/config');
   state.sarvam = Boolean(config.sarvam);
+  state.live = Boolean(config.live);
   await loadRecord();
   Voice.setup({ sarvam: config.sarvam, onText: handleSpeech, language: lang() });
   bindMic();

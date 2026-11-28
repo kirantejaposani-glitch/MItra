@@ -9,8 +9,21 @@ services:
       # Optional. Public address used inside the doctor's QR code.
       - PUBLIC_URL=${PUBLIC_URL:-}
       - TZ=Asia/Kolkata
+      # Live conversation engine (the voice service below).
+      - VOICE_URL=http://voice:7860
     volumes:
       - mitra-data:/app/data
+    restart: unless-stopped
+
+  # Live, real-time conversation (Pipecat + Sarvam). Needs SARVAM_API_KEY;
+  # without it Mitra falls back to hold-to-talk.
+  voice:
+    build: ./voice
+    ports:
+      - "7860:7860"
+    environment:
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - MITRA_URL=http://mitra:3000
     restart: unless-stopped
 
 volumes:

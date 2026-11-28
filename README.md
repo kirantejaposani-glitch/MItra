@@ -137,3 +137,19 @@ After each tablet, Mitra asks how she is feeling today. The AI then decides how 
 ## License
 
 MIT
+
+## Live conversation (recommended)
+
+Real-time voice: she taps the mic once and just talks; Mitra answers as it
+speaks, and she can interrupt. Built on Sarvam's official Pipecat voice agent.
+
+In a second window:
+
+```
+cd voice
+pip install -r requirements.txt
+python bot.py -t webrtc
+```
+
+Keep `npm start` running in the first window. Mitra switches to live mode
+automatically when the engine is running (and uses hold-to-talk when it isn't).

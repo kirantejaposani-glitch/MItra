@@ -28,6 +28,9 @@ const { talk } = require('./src/talk');
 const telegram = require('./src/telegram');
 const { profileFromSpeech } = require('./src/profile');
 const { interviewTurn } = require('./src/interview');
+const { liveContext, classifyTurn } = require('./src/live');
+
+const VOICE_URL = process.env.VOICE_URL || 'http://localhost:7860';
 const { doctorSummary, fullRecord, dailyUpdate } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -55,8 +58,84 @@ const audioUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize
 
 // ---------- config and record ----------
 
-app.get('/api/config', (req, res) => {
-  res.json({ sarvam: sarvam.hasKey(), shareMinutes: SHARE_MINUTES });
+app.get('/api/config', async (req, res) => {
+  res.json({ sarvam: sarvam.hasKey(), shareMinutes: SHARE_MINUTES, live: sarvam.hasKey() && await voiceEngineUp() });
+});
+
+// ---------- live voice (voice/bot.py, Pipecat + Sarvam) ----------
+
+async function voiceEngineUp() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 800);
+  const res = await fetch(`${VOICE_URL}/status`, { signal: ctrl.signal }).catch(() => null);
+  clearTimeout(timer);
+  return Boolean(res && res.ok);
+}
+
+// Her screen sends its WebRTC offer here; we pass it to the voice engine (same origin for the browser).
+app.all('/voice/offer', async (req, res) => {
+  const out = await fetch(`${VOICE_URL}/api/offer`, {
+    method: req.method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req.body)
+  }).catch(() => null);
+  if (!out) return res.status(503).json({ error: 'Live voice engine is not running.' });
+  res.status(out.status).type('application/json').send(await out.text());
+});
+
+app.get('/api/voice/context', (req, res) => res.json(liveContext(store.load())));
+
+// The engine reports each finished exchange; we act on it and tell her screen.
+const liveRecent = [];
+const liveEvents = [];
+
+function liveEvent(type, data) {
+  liveEvents.push({ id: Date.now() + Math.random(), type, ...data });
+  while (liveEvents.length > 50) liveEvents.shift();
+}
+
+app.post('/api/voice/turn', async (req, res) => {
+  const user = String(req.body.user || '').slice(0, 1000);
+  const assistant = String(req.body.assistant || '').slice(0, 1000);
+  liveRecent.push({ role: 'user', content: user }, { role: 'assistant', content: assistant });
+  while (liveRecent.length > 8) liveRecent.shift();
+  res.json({ ok: true });
+  console.log(`🗣  She: ${user}\n🤖 Mitra: ${assistant}`);
+  const j = await classifyTurn(store.load(), liveRecent).catch(() => null);
+  if (!j) return;
+  const db = store.load();
+  const who = db.patient.callName || db.patient.name;
+  const note = String(j.note || '').trim();
+  if (j.importance === 'urgent' && note) {
+    store.update((d) => { d.symptoms.push({ id: store.newId(), text: note, at: store.now() }); });
+    const alert = store.update((d) => {
+      const a = { id: store.newId(), level: 'urgent', text: `${who}: "${note}"`, at: store.now() };
+      d.alerts.push(a);
+      return a;
+    });
+    await telegram.notify('urgent', alert.text);
+    const to = db.patient.contacts.filter((c) => c.urgent && c.phone).map((c) => ({ name: c.name, phone: c.phone }));
+    liveEvent('urgent', { note, to });
+  }
+  if (j.importance === 'doctor' && j.saveNote && note) {
+    store.update((d) => { d.symptoms.push({ id: store.newId(), text: note, at: store.now() }); });
+    liveEvent('refresh', {});
+  }
+  if (j.medicines) {
+    const found = await extractMedicines(String(j.medicines));
+    store.update((d) => {
+      found.medicines.forEach((m) => d.medicines.push({ id: store.newId(), ...m, startDate: localDate(), photo: '', addedBy: 'voice' }));
+    });
+    liveEvent('refresh', {});
+  }
+  if (j.action === 'doctor') liveEvent('doctor', {});
+  if (j.action === 'prescription') liveEvent('prescription', {});
+  if (j.action === 'emergency') liveEvent('emergency', {});
+});
+
+app.get('/api/voice/events', (req, res) => {
+  const since = Number(req.query.since || 0);
+  res.json({ events: liveEvents.filter((e) => e.id > since) });
 });
 
 app.get('/api/record', (req, res) => {

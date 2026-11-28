@@ -1,0 +1,138 @@
+"""Mitra live voice engine.
+
+Real-time conversation with streaming speech, built on Pipecat with Sarvam AI,
+following Sarvam's official guide "Build a voice agent with Pipecat":
+  https://docs.sarvam.ai/api/integration/build-voice-agent-with-pipecat
+
+She just talks; Sarvam detects when she stops, the model answers and the
+reply is spoken as it is generated. She can interrupt Mitra at any time.
+
+What Mitra knows about her (name, medicines, notes, family guidance) comes
+from the Mitra server, and every finished turn is sent back to it, so it can
+save symptoms, raise family alerts and show the doctor QR on her screen.
+
+Run:  python bot.py -t webrtc            (the Mitra server proxies to port 7860)
+Needs SARVAM_API_KEY. MITRA_URL defaults to http://localhost:3000.
+"""
+import os
+
+import aiohttp
+from dotenv import load_dotenv
+from loguru import logger
+from pipecat.frames.frames import LLMRunFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.runner.types import RunnerArguments
+from pipecat.runner.utils import create_transport
+from pipecat.services.sarvam.llm import SarvamLLMService
+from pipecat.services.sarvam.stt import SarvamSTTService
+from pipecat.services.sarvam.tts import SarvamTTSService
+from pipecat.transports.base_transport import TransportParams
+from pipecat.workers.runner import WorkerRunner
+
+# Same .env as the Mitra server (one folder up), then a local one if present.
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
+load_dotenv(override=True)
+
+MITRA_URL = os.getenv("MITRA_URL", "http://localhost:3000")
+# A warm voice for Telugu / Hindi / English; change with SARVAM_TTS_SPEAKER.
+VOICE = os.getenv("SARVAM_TTS_SPEAKER", "priya")
+
+
+async def mitra_get(path):
+    async with aiohttp.ClientSession() as http:
+        async with http.get(f"{MITRA_URL}{path}") as res:
+            return await res.json()
+
+
+async def mitra_post(path, body):
+    try:
+        async with aiohttp.ClientSession() as http:
+            async with http.post(f"{MITRA_URL}{path}", json=body) as res:
+                return await res.json()
+    except Exception as err:  # the conversation must go on even if this fails
+        logger.warning(f"Mitra server not reachable: {err}")
+        return {}
+
+
+async def bot(runner_args: RunnerArguments):
+    """One conversation with her."""
+    if not os.getenv("SARVAM_API_KEY"):
+        logger.error("SARVAM_API_KEY is not set: live voice needs it.")
+        return
+
+    ctx = await mitra_get("/api/voice/context")
+    language = ctx.get("language", "te-IN")
+
+    transport = await create_transport(
+        runner_args,
+        {"webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True)},
+    )
+
+    stt = SarvamSTTService(
+        api_key=os.getenv("SARVAM_API_KEY"),
+        # Sarvam detects when she stops speaking; "unknown" also handles mixed languages.
+        settings=SarvamSTTService.Settings(vad_signals=True, language="unknown"),
+    )
+    tts = SarvamTTSService(
+        api_key=os.getenv("SARVAM_API_KEY"),
+        settings=SarvamTTSService.Settings(model="bulbul:v3", voice=VOICE, language=language),
+    )
+    llm = SarvamLLMService(
+        api_key=os.getenv("SARVAM_API_KEY"),
+        settings=SarvamLLMService.Settings(model="sarvam-105b", reasoning_effort="low"),
+    )
+
+    messages = [{"role": "system", "content": ctx["system"]}]
+    context = LLMContext(messages)
+    aggregators = LLMContextAggregatorPair(context)
+
+    pipeline = Pipeline([
+        transport.input(),
+        stt,
+        aggregators.user(),
+        llm,
+        tts,
+        transport.output(),
+        aggregators.assistant(),
+    ])
+
+    worker = PipelineWorker(pipeline)
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+    await runner.add_workers(worker)
+
+    # Each finished exchange goes to the Mitra server: it saves symptoms,
+    # raises alerts and tells her screen to show the doctor QR, etc.
+    turn = {"user": ""}
+
+    @aggregators.user().event_handler("on_user_turn_stopped")
+    async def on_user_turn_stopped(aggregator, strategy, message):
+        turn["user"] = (getattr(message, "content", None) or "").strip()
+
+    @aggregators.assistant().event_handler("on_assistant_turn_stopped")
+    async def on_assistant_turn_stopped(aggregator, message):
+        said = (getattr(message, "content", None) or "").strip()
+        if turn["user"]:
+            await mitra_post("/api/voice/turn", {"user": turn["user"], "assistant": said})
+            turn["user"] = ""
+
+    @transport.event_handler("on_client_connected")
+    async def on_client_connected(transport, client):
+        logger.info("She connected")
+        messages.append({"role": "system", "content": ctx["greeting"]})
+        await worker.queue_frames([LLMRunFrame()])
+
+    @transport.event_handler("on_client_disconnected")
+    async def on_client_disconnected(transport, client):
+        logger.info("She hung up")
+        await runner.cancel()
+
+    await runner.run()
+
+
+if __name__ == "__main__":
+    from pipecat.runner.run import main
+
+    main()

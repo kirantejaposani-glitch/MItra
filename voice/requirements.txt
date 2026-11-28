@@ -1,0 +1,4 @@
+pipecat-ai[sarvam,runner,webrtc]>=1.14
+python-dotenv
+loguru
+aiohttp
