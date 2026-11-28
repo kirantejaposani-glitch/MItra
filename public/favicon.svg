@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="g" cx="34%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#ffe08a"/><stop offset=".45" stop-color="#f5a524"/><stop offset="1" stop-color="#e0661b"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#g)" d="M33 4c14 0 27 10 27 27S48 60 31 60 4 49 4 32 18 4 33 4z"/>
+  <text x="32" y="44" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial, sans-serif" font-weight="700" font-size="34" fill="#3b1d06">M</text>
+</svg>

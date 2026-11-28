@@ -208,3 +208,24 @@ body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100vh; }
 
 a { color: var(--leaf); }
 .page textarea { font-family: inherit; }
+
+/* ---------- the name: Mitra / మిత్ర ----------
+   The dot of the "i" is a small marigold: the same living orb as the mic. */
+.brand { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px;
+  font-family: var(--round); color: var(--ink); text-decoration: none; white-space: nowrap; z-index: 1; }
+.brand-word { font-size: 40px; font-weight: 700; letter-spacing: -.01em; line-height: 1; }
+.brand-i { position: relative; display: inline-block; }
+.brand-i i {
+  position: absolute; left: 50%; top: .02em; width: .3em; height: .3em; translate: -50% 0;
+  border-radius: 46% 54% 52% 48% / 53% 45% 55% 47%;
+  background: radial-gradient(circle at 34% 28%, #ffe08a 0%, var(--marigold) 45%, var(--marigold-deep) 100%);
+  box-shadow: 0 2px 6px rgba(224, 102, 27, .35);
+  animation: petal 9s ease-in-out infinite;
+}
+.brand-te { font-size: 24px; font-weight: 600; color: var(--marigold-deep); line-height: 1; }
+.brand-inline { position: static; transform: none; margin: 4px 0 6px; }
+.brand-inline .brand-word { font-size: 32px; }
+.brand-inline .brand-te { font-size: 20px; }
+.home .center { padding-top: 92px; }
+.hands-free { font-size: 20px; padding: 8px 12px 6px; }
+@media (prefers-reduced-motion: reduce) { .brand-i i { animation: none; } }
