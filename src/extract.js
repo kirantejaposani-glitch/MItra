@@ -42,7 +42,10 @@ async function extractWithSarvam(text) {
       messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: text }]
     })
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    console.error(`Sarvam chat failed (${res.status}): ${(await res.text().catch(() => '')).slice(0, 300)}`);
+    return null;
+  }
   const data = await res.json();
   const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
   const parsed = firstJsonObject(content);

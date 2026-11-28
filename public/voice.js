@@ -102,6 +102,7 @@ const Voice = (() => {
       body: JSON.stringify({ text, language: lang })
     });
     const data = await res.json();
+    if (!data.ok) console.warn('Sarvam voice failed, using browser voice:', data.reason);
     if (!data.ok) return speakBrowser(text, lang);
     const audio = new Audio(`data:audio/wav;base64,${data.audioBase64}`);
     return new Promise((resolve) => {

@@ -6,6 +6,15 @@
 const SARVAM_URL = 'https://api.sarvam.ai';
 const STT_MODEL = process.env.SARVAM_STT_MODEL || 'saaras:v3';
 const TTS_MODEL = process.env.SARVAM_TTS_MODEL || 'bulbul:v3';
+// A warm, clear voice; change with SARVAM_TTS_SPEAKER.
+const TTS_SPEAKER = process.env.SARVAM_TTS_SPEAKER || 'priya';
+
+// Show Sarvam's own error message in the server window, so problems are easy to see.
+async function failed(what, res) {
+  const body = await res.text().catch(() => '');
+  console.error(`Sarvam ${what} failed (${res.status}): ${body.slice(0, 300)}`);
+  return { ok: false, reason: `sarvam error ${res.status}` };
+}
 
 function hasKey() {
   return Boolean(process.env.SARVAM_API_KEY);
@@ -23,7 +32,7 @@ async function speechToText(audioBuffer, mimeType, languageCode) {
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY },
     body: form
   });
-  if (!res.ok) return { ok: false, reason: `sarvam stt error ${res.status}` };
+  if (!res.ok) return failed('listening (speech-to-text)', res);
   const data = await res.json();
   return { ok: true, text: data.transcript || '', language: data.language_code || languageCode };
 }
@@ -36,9 +45,9 @@ async function textToSpeech(text, languageCode) {
       'api-subscription-key': process.env.SARVAM_API_KEY,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ text, target_language_code: languageCode || 'te-IN', model: TTS_MODEL })
+    body: JSON.stringify({ text, target_language_code: languageCode || 'te-IN', model: TTS_MODEL, speaker: TTS_SPEAKER })
   });
-  if (!res.ok) return { ok: false, reason: `sarvam tts error ${res.status}` };
+  if (!res.ok) return failed('voice (text-to-speech)', res);
   const data = await res.json();
   const audio = Array.isArray(data.audios) ? data.audios.join('') : null;
   if (!audio) return { ok: false, reason: 'no audio returned' };
