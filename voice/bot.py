@@ -25,13 +25,16 @@ from pipecat.frames.frames import EndFrame, LLMRunFrame, TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair, LLMUserAggregatorParams
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.sarvam.llm import SarvamLLMService
 from pipecat.services.sarvam.stt import SarvamSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.transports.base_transport import TransportParams
+from pipecat.turns.user_start import ExternalUserTurnStartStrategy
+from pipecat.turns.user_stop import ExternalUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 # Same .env as the Mitra server (one folder up), then a local one if present.
@@ -45,6 +48,10 @@ VOICE = os.getenv("SARVAM_TTS_SPEAKER", "priya")
 # finishes speaking, without waiting for the AI.
 DOCTOR_WORDS = ("doctor", "dr ", "డాక్టర్", "డాక్టరు", "వైద్యుడ", "डॉक्टर", "डाक्टर")
 SHOP_WORDS = ("medical shop", "pharmacy", "మెడికల్ షాప్", "మందుల షాప్", "मेडिकल", "दवा की दुकान")
+
+# Elderly people pause while talking: wait this long after she stops before
+# deciding she has finished (Pipecat's default is 0.5 s, too quick for her).
+PAUSE_SECONDS = float(os.getenv("LIVE_PAUSE_SECONDS", "1.5"))
 
 # End the conversation after this many seconds with nothing said.
 IDLE_SECONDS = int(os.getenv("LIVE_IDLE_SECONDS", "60"))
@@ -110,7 +117,17 @@ async def bot(runner_args: RunnerArguments):
 
     messages = [{"role": "system", "content": ctx["system"]}]
     context = LLMContext(messages)
-    aggregators = LLMContextAggregatorPair(context)
+    aggregators = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(
+            user_turn_strategies=UserTurnStrategies(
+                # Sarvam hears her start: Mitra stops talking at once.
+                start=[ExternalUserTurnStartStrategy(enable_interruptions=True)],
+                # ...but Mitra only answers after a real pause.
+                stop=[ExternalUserTurnStopStrategy(timeout=PAUSE_SECONDS)],
+            ),
+        ),
+    )
 
     pipeline = Pipeline([
         transport.input(),
