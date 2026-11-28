@@ -3,7 +3,7 @@
 // speech-to-text and text-to-speech itself, and these endpoints answer
 // "key not set" so the front end knows to fall back.
 
-const SARVAM_URL = 'https://api.sarvam.ai';
+const SARVAM_URL = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
 const STT_MODEL = process.env.SARVAM_STT_MODEL || 'saaras:v3';
 const TTS_MODEL = process.env.SARVAM_TTS_MODEL || 'bulbul:v3';
 // A warm, clear voice; change with SARVAM_TTS_SPEAKER.
@@ -14,6 +14,12 @@ async function failed(what, res) {
   const body = await res.text().catch(() => '');
   console.error(`Sarvam ${what} failed (${res.status}): ${body.slice(0, 300)}`);
   return { ok: false, reason: `sarvam error ${res.status}` };
+}
+
+// No internet or Sarvam down: log it and let the app fall back, never crash.
+function offline(what, err) {
+  console.error(`Sarvam ${what} not reachable: ${err.message}`);
+  return null;
 }
 
 function hasKey() {
@@ -31,7 +37,8 @@ async function speechToText(audioBuffer, mimeType, languageCode) {
     method: 'POST',
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY },
     body: form
-  });
+  }).catch((err) => offline('listening', err));
+  if (!res) return { ok: false, reason: 'sarvam not reachable' };
   if (!res.ok) return failed('listening (speech-to-text)', res);
   const data = await res.json();
   return { ok: true, text: data.transcript || '', language: data.language_code || languageCode };
@@ -46,7 +53,8 @@ async function textToSpeech(text, languageCode) {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({ text, target_language_code: languageCode || 'te-IN', model: TTS_MODEL, speaker: TTS_SPEAKER })
-  });
+  }).catch((err) => offline('voice', err));
+  if (!res) return { ok: false, reason: 'sarvam not reachable' };
   if (!res.ok) return failed('voice (text-to-speech)', res);
   const data = await res.json();
   const audio = Array.isArray(data.audios) ? data.audios.join('') : null;

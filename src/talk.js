@@ -1,0 +1,62 @@
+// Natural conversation: she says anything, Sarvam's model answers like a caring
+// companion, in her language, using her own record. Mitra speaks the answer.
+// Safety: Mitra never diagnoses or gives medical advice, and nothing goes into
+// her health record until she says "yes".
+const { sarvamChat, stripThinking } = require('./chat');
+const { recentSymptoms } = require('./summary');
+
+const TALK_MODEL = process.env.SARVAM_TALK_MODEL || 'sarvam-105b';
+
+const LANGUAGE_NAMES = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-IN': 'simple English' };
+
+function systemPrompt(db, now) {
+  const p = db.patient;
+  const lang = LANGUAGE_NAMES[p.language] || 'Telugu';
+  return [
+    `You are Mitra, a warm, patient voice companion for ${p.name || 'Amma'}${p.age ? `, age ${p.age}` : ''}.`,
+    `She may not read or write and may forget things. Always reply in ${lang}, the way a caring grandchild talks: short, gentle, 1 to 3 sentences, easy words.`,
+    'Your reply will be spoken aloud, so: no lists, no emojis, no markdown, say times in words (8 in the morning, not 08:00).',
+    'You help her remember her health, her medicines and her day. Use only the facts below about her; never invent medicines, times or events.',
+    'Never diagnose, never suggest a new medicine or dose, never tell her to stop a medicine. For health worries, gently say you will tell the doctor and her family.',
+    'If she describes a symptom or something to remember (pain, how she feels, what the doctor said, money lent, a date), repeat it back in your reply and ask if you should note it down.',
+    'If she sounds in danger (fell, chest pain, cannot breathe, bleeding), set action to "emergency".',
+    '',
+    'Reply ONLY with JSON in this shape:',
+    '{"reply":"what you say to her","note":"short note to save in her record, in her words, or empty","action":"none|doctor|prescription|medicines|emergency"}',
+    'action "doctor" = she wants you to talk to the doctor. "prescription" = show the prescription at the shop. "medicines" = she asks about her medicines. Otherwise "none".',
+    '',
+    `Now: ${now.toLocaleString('en-IN', { weekday: 'long', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'long' })}.`,
+    `Her medicines: ${JSON.stringify(db.medicines.filter((m) => !m.stopped).map((m) => ({ name: m.name, dose: m.dose, times: m.times, note: m.note })))}`,
+    `What she told you recently: ${JSON.stringify(recentSymptoms(db, 30).slice(0, 8).map((s) => s.text))}`,
+    `Family: ${p.familyName || 'not set'}. Known conditions: ${p.conditions || 'not set'}.`
+  ].join('\n');
+}
+
+function parseReply(raw) {
+  const clean = stripThinking(raw);
+  const start = clean.indexOf('{');
+  const end = clean.lastIndexOf('}');
+  const fallback = { reply: clean, note: '', action: 'none' };
+  if (start < 0 || end <= start) return fallback;
+  try {
+    const j = JSON.parse(clean.slice(start, end + 1));
+    return { reply: String(j.reply || ''), note: String(j.note || ''), action: String(j.action || 'none') };
+  } catch (err) {
+    return fallback;
+  }
+}
+
+// history: [{ role: 'user'|'assistant', content }] from the last few turns.
+async function talk(db, text, history) {
+  if (!process.env.SARVAM_API_KEY) return null;
+  const turns = (Array.isArray(history) ? history : []).slice(-6)
+    .map((h) => `${h.role === 'assistant' ? 'Mitra' : 'She'}: ${h.content}`).join('\n');
+  const user = `${turns ? `Conversation so far:\n${turns}\n\n` : ''}She says now: ${text}`;
+  const raw = await sarvamChat(systemPrompt(db, new Date()), user, 'conversation', TALK_MODEL);
+  if (!raw) return null;
+  const out = parseReply(raw);
+  if (!out.reply) return null;
+  return out;
+}
+
+module.exports = { talk, parseReply };

@@ -24,6 +24,7 @@ const sarvam = require('./src/sarvam');
 const { detectIntent, detectYesNo } = require('./src/intent');
 const { parseTimes } = require('./src/times');
 const { extractMedicines } = require('./src/extract');
+const { talk } = require('./src/talk');
 const { doctorSummary, fullRecord } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -78,6 +79,17 @@ app.get('/api/family', (req, res) => {
 
 app.post('/api/intent', (req, res) => {
   res.json(detectIntent(req.body.text));
+});
+
+// Natural conversation through Sarvam. Answers 501 without a key, so the app
+// falls back to its simple built-in replies.
+app.post('/api/talk', async (req, res) => {
+  const text = String(req.body.text || '').slice(0, 1000);
+  if (!text.trim()) return res.status(400).json({ error: 'empty' });
+  if (!sarvam.hasKey()) return res.status(501).json({ ok: false, reason: 'key not set' });
+  const out = await talk(store.load(), text, req.body.history);
+  if (!out) return res.status(502).json({ ok: false, reason: 'no reply' });
+  res.json({ ok: true, ...out });
 });
 
 app.post('/api/yesno', (req, res) => {
@@ -310,6 +322,13 @@ app.post('/api/doctor/:token/medicines', checkShare, (req, res, next) => {
 });
 
 // ---------- start ----------
+
+// Last safety net: log unexpected errors instead of stopping Mitra.
+app.use((err, req, res, next) => {
+  console.error('Error:', err.message);
+  res.status(500).json({ ok: false, reason: 'server error' });
+});
+process.on('unhandledRejection', (err) => console.error('Unhandled:', err && err.message));
 
 if (require.main === module) {
   app.listen(PORT, () => {

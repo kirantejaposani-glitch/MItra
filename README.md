@@ -69,6 +69,16 @@ Waking it with the phone locked needs a native Android app with an on-device wak
 The small ⌨ at the bottom left of the patient screen lets you type instead of speaking. It is for testing on
 a computer without a microphone.
 
+## Natural conversation (with a Sarvam key)
+
+With `SARVAM_API_KEY` set, anything she says that is not a clear command goes to Sarvam's chat model
+(`sarvam-105b`). It knows her medicines and recent notes and answers like a caring grandchild, in her language,
+in one to three short sentences that Mitra speaks aloud. For example: *"హలో మిత్ర"* gets a greeting back, and
+*"నాకు మోకాలు నొప్పిగా ఉంది"* ("my knee hurts") gets *"అయ్యో అమ్మా, మోకాలు నొప్పిగా ఉందా? ఇది రాసి పెట్టనా?"*
+("Oh Amma, does your knee hurt? Shall I write it down?"). Her answer to that decides whether the note is saved.
+Mitra never diagnoses and never suggests or changes medicines. Without a key, or with no internet, Mitra uses its
+simple built-in replies.
+
 ## What she can say
 
 | Telugu | Hindi | English | Mitra does |

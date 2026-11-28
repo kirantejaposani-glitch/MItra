@@ -69,7 +69,9 @@ const state = {
   today: [],
   reminder: null,        // slot currently being reminded
   reminderShown: {},     // key -> { count, lastAt }
-  shareParts: []
+  shareParts: [],
+  sarvam: false,
+  history: []           // last few conversation turns
 };
 
 const REPEAT_MS = 5 * 60 * 1000;
@@ -107,11 +109,50 @@ async function handleSpeech(text) {
   const { intent } = await post('/api/intent', { text });
   if (intent === 'DOCTOR_MODE') return openDoctor();
   if (intent === 'SHOW_PRESCRIPTION') return openPrescription();
-  if (intent === 'LIST_MEDICINES') return listMedicines();
+  if (intent === 'LIST_MEDICINES' && !state.sarvam) return listMedicines();
   if (intent === 'EMERGENCY') return emergency();
   if (intent === 'DONE') return markLatestDue();
-  if (intent === 'GREETING') return speak(say('hello'));
   if (intent === 'MEDICINE') return askMedicines(text);
+  if (state.sarvam) return converse(text, intent);
+  if (intent === 'GREETING') return speak(say('hello'));
+  return askConfirm(text);
+}
+
+// ---------- natural conversation (with Sarvam) ----------
+
+function remember(role, content) {
+  state.history.push({ role, content });
+  state.history = state.history.slice(-8);
+}
+
+async function converse(text, intent) {
+  setStatus('…');
+  $('mic').classList.add('listening');
+  const out = await post('/api/talk', { text, history: state.history }).catch(() => ({ ok: false }));
+  $('mic').classList.remove('listening');
+  if (!out.ok) return fallbackReply(text, intent);
+  remember('user', text);
+  remember('assistant', out.reply);
+  if (out.action === 'emergency') return emergency();
+  if (out.action === 'doctor') return openDoctor();
+  if (out.action === 'prescription') return openPrescription();
+  if (out.note) return askToSaveNote(out.note, out.reply);
+  await speak(out.reply);
+}
+
+// Mitra has already asked "shall I note it?" in its own words; save after "yes".
+async function askToSaveNote(note, reply) {
+  state.mode = 'confirm';
+  state.pending = note;
+  state.unclearCount = 0;
+  $('confirmText').textContent = note;
+  show('confirmOverlay', true);
+  await speak(reply);
+}
+
+async function fallbackReply(text, intent) {
+  if (intent === 'GREETING') return speak(say('hello'));
+  if (intent === 'LIST_MEDICINES') return listMedicines();
   return askConfirm(text);
 }
 
@@ -135,6 +176,11 @@ async function onConfirmAnswer(text) {
   const { answer } = await post('/api/yesno', { text });
   if (answer === 'yes') return confirmYes();
   if (answer === 'no') return confirmNo();
+  if (state.sarvam && state.mode === 'confirm') {
+    state.mode = 'idle';
+    show('confirmOverlay', false);
+    return converse(text, 'NOTE');
+  }
   state.unclearCount += 1;
   if (state.unclearCount >= 2) return confirmNo();
   if (state.mode === 'confirmMeds') return speak(say('medsHeard', spokenMeds()));
@@ -457,6 +503,7 @@ function bindButtons() {
 
 async function init() {
   const config = await api('/api/config');
+  state.sarvam = Boolean(config.sarvam);
   await loadRecord();
   Voice.setup({ sarvam: config.sarvam, onText: handleSpeech, language: lang() });
   bindMic();
