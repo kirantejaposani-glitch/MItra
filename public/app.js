@@ -125,19 +125,25 @@ function remember(role, content) {
   state.history = state.history.slice(-8);
 }
 
-async function converse(text, intent) {
+async function converse(text, intent, pendingNote) {
   setStatus('…');
   $('mic').classList.add('listening');
-  const out = await post('/api/talk', { text, history: state.history }).catch(() => ({ ok: false }));
+  const out = await post('/api/talk', { text, history: state.history, pendingNote }).catch(() => ({ ok: false }));
   $('mic').classList.remove('listening');
   if (!out.ok) return fallbackReply(text, intent);
   remember('user', text);
   remember('assistant', out.reply);
+  if (out.action === 'save_note' && pendingNote) return saveNote(pendingNote, out.reply);
   if (out.action === 'emergency') return emergency();
   if (out.action === 'doctor') return openDoctor();
   if (out.action === 'prescription') return openPrescription();
   if (out.note) return askToSaveNote(out.note, out.reply);
   await speak(out.reply);
+}
+
+async function saveNote(note, reply) {
+  await post('/api/symptoms', { text: note });
+  await speak(reply || say('saved'));
 }
 
 // Mitra has already asked "shall I note it?" in its own words; save after "yes".
@@ -176,10 +182,13 @@ async function onConfirmAnswer(text) {
   const { answer } = await post('/api/yesno', { text });
   if (answer === 'yes') return confirmYes();
   if (answer === 'no') return confirmNo();
+  // Not a clear yes or no: let the AI understand her answer.
   if (state.sarvam && state.mode === 'confirm') {
+    const pending = state.pending;
     state.mode = 'idle';
+    state.pending = '';
     show('confirmOverlay', false);
-    return converse(text, 'NOTE');
+    return converse(text, 'NOTE', pending);
   }
   state.unclearCount += 1;
   if (state.unclearCount >= 2) return confirmNo();

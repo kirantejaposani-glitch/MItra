@@ -89,12 +89,18 @@ function detectIntent(text) {
   return { intent: 'NOTE', text: String(text).trim() };
 }
 
+// Ways people say yes / no that are safe to match inside longer words
+// ("అవునండి", "సరేనండి", "రాసి పెట్టు", "हाँ जी", "लिख लो").
+const YES_STEMS = ['అవున', 'సరే', 'ఓకే', 'రాసి పెట్టు', 'రాసిపెట్టు', 'రాయి', 'రాసుకో', 'సేవ్', 'నోట్ చేయ', 'పెట్టండి',
+  'हाँ', 'हां', 'ठीक', 'सही', 'लिख लो', 'लिख लीजिए', 'सेव', 'save it', 'note it', 'write it', 'yes please'];
+const NO_STEMS = ['కాదు', 'వద్దు', 'తప్పు', 'అక్కర్లేదు', 'నహీ', 'नहीं', 'नही', 'मत', 'गलत', "don't", 'do not'];
+
 // Answer to "Is that right?". Returns 'yes', 'no' or 'unclear'.
 function detectYesNo(text) {
   const t = normalise(text);
   if (!t) return 'unclear';
-  if (hasWord(t, NO_WORDS)) return 'no';
-  if (hasWord(t, YES_WORDS) || containsAny(t, ['అవును', 'हाँ', 'सही'])) return 'yes';
+  if (hasWord(t, NO_WORDS) || containsAny(t, NO_STEMS)) return 'no';
+  if (hasWord(t, YES_WORDS) || containsAny(t, YES_STEMS)) return 'yes';
   return 'unclear';
 }
 

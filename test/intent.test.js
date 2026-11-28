@@ -30,5 +30,8 @@ assert.strictEqual(detectYesNo('haan ji'), 'yes');
 assert.strictEqual(detectYesNo('కాదు'), 'no');
 assert.strictEqual(detectYesNo('nahi'), 'no');
 assert.strictEqual(detectYesNo('happy'), 'unclear');
+assert.strictEqual(detectYesNo('అవునండి'), 'yes');
+assert.strictEqual(detectYesNo('రాసి పెట్టు'), 'yes');
+assert.strictEqual(detectYesNo('వద్దు'), 'no');
 
-console.log(`All ${cases.length + 5} intent checks passed.`);
+console.log(`All ${cases.length + 8} intent checks passed.`);

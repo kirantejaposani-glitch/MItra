@@ -87,7 +87,7 @@ app.post('/api/talk', async (req, res) => {
   const text = String(req.body.text || '').slice(0, 1000);
   if (!text.trim()) return res.status(400).json({ error: 'empty' });
   if (!sarvam.hasKey()) return res.status(501).json({ ok: false, reason: 'key not set' });
-  const out = await talk(store.load(), text, req.body.history);
+  const out = await talk(store.load(), text, req.body.history, String(req.body.pendingNote || '').slice(0, 300));
   if (!out) return res.status(502).json({ ok: false, reason: 'no reply' });
   res.json({ ok: true, ...out });
 });

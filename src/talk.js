@@ -26,6 +26,7 @@ function systemPrompt(db, now) {
     'Reply ONLY with JSON in this shape:',
     '{"reply":"what you say to her","note":"short note to save in her record, in her words, or empty","action":"none|doctor|prescription|medicines|emergency"}',
     'action "doctor" = she wants you to talk to the doctor. "prescription" = show the prescription at the shop. "medicines" = she asks about her medicines. Otherwise "none".',
+    'If you had just asked whether to note something and she agrees in any way, set action "save_note"; if she refuses, set action "skip_note".',
     '',
     `Now: ${now.toLocaleString('en-IN', { weekday: 'long', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'long' })}.`,
     `Her medicines: ${JSON.stringify(db.medicines.filter((m) => !m.stopped).map((m) => ({ name: m.name, dose: m.dose, when: m.times.map((t) => speakTime(t, p.language)), note: m.note })))}`,
@@ -49,11 +50,12 @@ function parseReply(raw) {
 }
 
 // history: [{ role: 'user'|'assistant', content }] from the last few turns.
-async function talk(db, text, history) {
+async function talk(db, text, history, pendingNote) {
   if (!process.env.SARVAM_API_KEY) return null;
   const turns = (Array.isArray(history) ? history : []).slice(-6)
     .map((h) => `${h.role === 'assistant' ? 'Mitra' : 'She'}: ${h.content}`).join('\n');
-  const user = `${turns ? `Conversation so far:\n${turns}\n\n` : ''}She says now: ${text}`;
+  const asked = pendingNote ? `You just asked her whether to note: "${pendingNote}".\n` : '';
+  const user = `${turns ? `Conversation so far:\n${turns}\n\n` : ''}${asked}She says now: ${text}`;
   const raw = await sarvamChat(systemPrompt(db, new Date()), user, 'conversation', TALK_MODEL);
   if (!raw) return null;
   const out = parseReply(raw);
