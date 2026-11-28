@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 // What Mitra says, in the patient's language.
 const PHRASES = {
   'te-IN': {
+    hold: 'ఆఁ, ఒక్క నిమిషం.',
     undone: 'సరే, అది తీసేశాను.',
     nothingToUndo: 'తీసేయడానికి ఏమీ లేదు.',
     hello: 'నమస్కారం {name}. చెప్పండి, నేను వింటున్నాను.',
@@ -27,6 +28,7 @@ const PHRASES = {
     missed: 'మాత్ర వేసుకోలేదు. కుటుంబానికి తెలియజేశాను.'
   },
   'hi-IN': {
+    hold: 'हाँ, एक मिनट.',
     undone: 'ठीक है, वो हटा दिया.',
     nothingToUndo: 'हटाने के लिए कुछ नहीं है.',
     hello: 'नमस्ते {name}. बोलिए, मैं सुन रहा हूँ.',
@@ -50,6 +52,7 @@ const PHRASES = {
     missed: 'दवा नहीं ली गई. परिवार को बता दिया.'
   },
   'en-IN': {
+    hold: 'Hmm, one moment.',
     undone: 'Okay, I removed that.',
     nothingToUndo: 'There is nothing to remove.',
     hello: 'Hello {name}. Tell me, I am listening.',
@@ -152,10 +155,17 @@ function remember(role, content) {
   state.history = state.history.slice(-8);
 }
 
+// If the AI takes more than a moment, say a short "one moment" so she knows Mitra heard her.
+const HOLD_AFTER_MS = 1200;
+
 async function converse(text, intent, pendingNote, context) {
   setStatus('…');
   $('mic').classList.add('listening');
+  let holding = null;
+  const timer = setTimeout(() => { holding = Voice.speak(say('hold'), lang()); }, HOLD_AFTER_MS);
   const out = await post('/api/talk', { text, history: state.history, pendingNote, context }).catch(() => ({ ok: false }));
+  clearTimeout(timer);
+  if (holding) await holding;
   $('mic').classList.remove('listening');
   if (!out.ok) return fallbackReply(text, intent);
   remember('user', text);
@@ -577,6 +587,7 @@ async function init() {
   bindMic();
   bindButtons();
   bindHandsFree();
+  if (state.sarvam) ['hold', 'saved', 'okay'].forEach((k) => Voice.prefetch(say(k), lang()));
   if (!Voice.supported()) setStatus('Voice not supported in this browser. Use Chrome. ⌨');
   await refreshToday();
   setInterval(refreshToday, 20 * 1000);

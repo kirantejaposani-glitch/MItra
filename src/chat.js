@@ -33,6 +33,7 @@ async function post(body, label) {
 
 async function sarvamChat(system, user, label, model) {
   if (!process.env.SARVAM_API_KEY) return null;
+  const t0 = Date.now();
   let res = await post(requestBody(model, system, user), label);
   // If this model does not accept reasoning_effort, try once more without it.
   if (res && res.status === 400 && reasoningEffortSupported) {
@@ -51,6 +52,7 @@ async function sarvamChat(system, user, label, model) {
   const message = (data && data.choices && data.choices[0] && data.choices[0].message) || {};
   const content = stripThinking(message.content);
   const reasoning = String(message.reasoning_content || '');
+  console.log(`⏱ thinking (Sarvam ${model || CHAT_MODEL}, ${label}): ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   if (!content) console.error(`Sarvam chat (${label}) gave no final answer (only thinking).`);
   return { content, reasoning };
 }

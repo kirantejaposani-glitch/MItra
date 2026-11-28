@@ -95,13 +95,18 @@ const Voice = (() => {
     });
   }
 
+  // Short phrases that repeat ("one moment", "saved") are kept, so they play instantly next time.
+  const cache = {};
+
   async function speakSarvam(text, lang) {
-    const res = await fetch('/api/tts', {
+    const key = `${lang}|${text}`;
+    const cached = text.length < 40 ? cache[key] : null;
+    const data = cached || await fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, language: lang })
-    });
-    const data = await res.json();
+    }).then((r) => r.json());
+    if (data.ok && text.length < 40) cache[key] = data;
     if (!data.ok) console.warn('Sarvam voice failed, using browser voice:', data.reason);
     if (!data.ok) return speakBrowser(text, lang);
     const audio = new Audio(`data:audio/wav;base64,${data.audioBase64}`);
@@ -179,6 +184,13 @@ const Voice = (() => {
     if (wake.on) setTimeout(wakeListen, 400);
   }
 
+  // Fetch a short phrase's voice in advance so it plays with no delay later.
+  function prefetch(text, lang) {
+    if (!useSarvam || text.length >= 40) return;
+    fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, language: lang }) })
+      .then((r) => r.json()).then((data) => { if (data.ok) cache[`${lang}|${text}`] = data; }).catch(() => {});
+  }
+
   async function speak(text, lang) {
     const l = lang || language;
     pauseWake();
@@ -187,5 +199,5 @@ const Voice = (() => {
     resumeWake();
   }
 
-  return { setup, setLanguage, supported, start, stop, speak, startHandsFree, stopHandsFree, handsFreeSupported: () => Boolean(SR) };
+  return { setup, setLanguage, supported, start, stop, speak, prefetch, startHandsFree, stopHandsFree, handsFreeSupported: () => Boolean(SR) };
 })();

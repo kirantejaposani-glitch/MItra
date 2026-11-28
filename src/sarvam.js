@@ -28,6 +28,7 @@ function hasKey() {
 
 async function speechToText(audioBuffer, mimeType, languageCode) {
   if (!hasKey()) return { ok: false, reason: 'key not set' };
+  const t0 = Date.now();
   const form = new FormData();
   const blob = new Blob([audioBuffer], { type: mimeType || 'audio/webm' });
   form.append('file', blob, 'speech.webm');
@@ -41,11 +42,13 @@ async function speechToText(audioBuffer, mimeType, languageCode) {
   if (!res) return { ok: false, reason: 'sarvam not reachable' };
   if (!res.ok) return failed('listening (speech-to-text)', res);
   const data = await res.json();
+  console.log(`⏱ listening (Sarvam speech-to-text): ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   return { ok: true, text: data.transcript || '', language: data.language_code || languageCode };
 }
 
 async function textToSpeech(text, languageCode) {
   if (!hasKey()) return { ok: false, reason: 'key not set' };
+  const t0 = Date.now();
   const res = await fetch(`${SARVAM_URL}/text-to-speech`, {
     method: 'POST',
     headers: {
@@ -59,6 +62,7 @@ async function textToSpeech(text, languageCode) {
   const data = await res.json();
   const audio = Array.isArray(data.audios) ? data.audios.join('') : null;
   if (!audio) return { ok: false, reason: 'no audio returned' };
+  console.log(`⏱ speaking (Sarvam voice, ${text.length} letters): ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   return { ok: true, audioBase64: audio };
 }
 
