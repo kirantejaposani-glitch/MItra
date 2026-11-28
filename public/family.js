@@ -149,23 +149,7 @@ async function renderTelegram() {
 function setupAboutVoice() {
   const form = $('aboutVoice');
   const area = form.querySelector('textarea');
-  const dictate = form.querySelector('.dictate');
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) dictate.classList.add('hidden');
-  let rec = null;
-  dictate.onclick = () => {
-    if (rec) { rec.stop(); return; }
-    rec = new SR();
-    rec.lang = $('patientForm').elements.language.value || 'te-IN';
-    rec.continuous = true;
-    rec.onresult = (e) => {
-      const r = e.results[e.results.length - 1];
-      if (r.isFinal) area.value = `${area.value} ${r[0].transcript}`.trim();
-    };
-    rec.onend = () => { rec = null; dictate.textContent = '🎤 Speak'; };
-    dictate.textContent = '■ Stop';
-    rec.start();
-  };
+  Dictate.attach(form.querySelector('.dictate'), area, 'en-IN');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!area.value.trim()) return;

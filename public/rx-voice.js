@@ -21,17 +21,7 @@ function setupRxVoice(opts) {
   const note = form.querySelector('.saved-note');
   let found = [];
 
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const dictate = form.querySelector('.dictate');
-  if (!SR) dictate.classList.add('hidden');
-  dictate.onclick = () => {
-    const rec = new SR();
-    rec.lang = opts.lang || 'en-IN';
-    rec.onresult = (e) => { area.value = `${area.value} ${e.results[0][0].transcript}`.trim(); };
-    rec.onend = () => { dictate.textContent = '🎤 Speak'; };
-    dictate.textContent = '… listening';
-    rec.start();
-  };
+  Dictate.attach(form.querySelector('.dictate'), area, opts.lang || 'en-IN');
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

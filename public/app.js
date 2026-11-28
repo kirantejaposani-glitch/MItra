@@ -545,6 +545,11 @@ function bindHandsFree() {
   if (!Voice.handsFreeSupported()) return btn.classList.add('hidden');
   btn.onclick = () => setHandsFree(!btn.classList.contains('on'));
   if (savedHandsFree()) setHandsFree(true);
+  // Only listen while this screen is in front, so it never answers someone using another page.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return Voice.stopHandsFree();
+    if (btn.classList.contains('on')) setHandsFree(true);
+  });
 }
 
 function bindButtons() {
