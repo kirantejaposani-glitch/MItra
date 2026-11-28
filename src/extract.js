@@ -5,7 +5,7 @@
 // English and mixed speech. Without a key: simple rules, which work for
 // clear English sentences. Either way Mitra reads it back before saving.
 const { parseTimes } = require('./times');
-const { sarvamChat, stripThinking } = require('./chat');
+const { sarvamChat, stripThinking, lastJsonObject } = require('./chat');
 
 
 const SYSTEM_PROMPT = [
@@ -33,9 +33,11 @@ function firstJsonObject(text) {
 
 async function extractWithSarvam(text) {
   const reply = await sarvamChat(SYSTEM_PROMPT, text, 'prescription');
-  const parsed = firstJsonObject(reply);
+  if (!reply) return null;
+  const fromThinking = lastJsonObject(reply.reasoning);
+  const parsed = firstJsonObject(reply.content) || (fromThinking && Array.isArray(fromThinking.medicines) ? fromThinking : null);
   if (!parsed || !Array.isArray(parsed.medicines)) {
-    if (reply) console.error(`Sarvam gave no medicine list. It replied: ${reply.slice(0, 300)}`);
+    console.error('Sarvam gave no medicine list.');
     return null;
   }
   console.log(`Sarvam understood: ${JSON.stringify(parsed.medicines)}`);

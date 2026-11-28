@@ -106,7 +106,8 @@ function factsForDoctor(db) {
 }
 
 async function doctorSummary(db) {
-  const text = await sarvamChat(DOCTOR_PROMPT, factsForDoctor(db), 'doctor summary').catch(() => null);
+  const answer = await sarvamChat(DOCTOR_PROMPT, factsForDoctor(db), 'doctor summary').catch(() => null);
+  const text = answer && answer.content && !answer.content.trim().startsWith('{') ? answer.content : '';
   if (text) return { text, parts: [{ lang: EN, text }], source: 'sarvam' };
   const parts = spokenParts(db);
   return { text: parts.map((p) => p.text).join(' '), parts, source: 'rules' };

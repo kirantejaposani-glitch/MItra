@@ -2,7 +2,7 @@
 // companion, in her language, using her own record. Mitra speaks the answer.
 // Safety: Mitra never diagnoses or gives medical advice, and nothing goes into
 // her health record until she says "yes".
-const { sarvamChat, stripThinking } = require('./chat');
+const { sarvamChat, stripThinking, lastJsonObject } = require('./chat');
 const { recentSymptoms } = require('./summary');
 const { speakTime } = require('../public/speaktime');
 
@@ -35,18 +35,19 @@ function systemPrompt(db, now) {
   ].join('\n');
 }
 
+// Only a proper {"reply": ...} answer is ever spoken. Anything else
+// (thinking, explanations, broken JSON) is dropped and Mitra falls back.
+function asReply(j) {
+  if (!j || typeof j.reply !== 'string' || !j.reply.trim()) return null;
+  return { reply: j.reply.trim(), note: String(j.note || ''), action: String(j.action || 'none') };
+}
+
 function parseReply(raw) {
   const clean = stripThinking(raw);
   const start = clean.indexOf('{');
   const end = clean.lastIndexOf('}');
-  const fallback = { reply: clean, note: '', action: 'none' };
-  if (start < 0 || end <= start) return fallback;
-  try {
-    const j = JSON.parse(clean.slice(start, end + 1));
-    return { reply: String(j.reply || ''), note: String(j.note || ''), action: String(j.action || 'none') };
-  } catch (err) {
-    return fallback;
-  }
+  if (start < 0 || end <= start) return null;
+  try { return asReply(JSON.parse(clean.slice(start, end + 1))); } catch (err) { return null; }
 }
 
 // history: [{ role: 'user'|'assistant', content }] from the last few turns.
@@ -58,9 +59,7 @@ async function talk(db, text, history, pendingNote) {
   const user = `${turns ? `Conversation so far:\n${turns}\n\n` : ''}${asked}She says now: ${text}`;
   const raw = await sarvamChat(systemPrompt(db, new Date()), user, 'conversation', TALK_MODEL);
   if (!raw) return null;
-  const out = parseReply(raw);
-  if (!out.reply) return null;
-  return out;
+  return parseReply(raw.content) || asReply(lastJsonObject(raw.reasoning));
 }
 
 module.exports = { talk, parseReply };
