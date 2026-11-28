@@ -266,4 +266,6 @@ $('visitForm').addEventListener('submit', async (e) => {
 
 setupRxVoice({ containerId: 'rxVoice', saveUrl: '/api/medicines', addedBy: 'family', onSaved: load });
 setupAboutVoice();
+FamilyTalk.setup();
+window.reloadFamilyPage = load;
 load();

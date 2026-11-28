@@ -84,7 +84,10 @@ simple built-in replies.
 
 ## Family guidance
 
-On the family page (⚙) the family can simply **talk about her** ("Tell Mitra about her", 🎤): Sarvam's AI fills in
+On the family page (⚙) the family can **Talk with Mitra**: Mitra interviews them by voice, one question at a time
+(her name and how to call her, language, age, medical history, what is normal for her, allergies, medicines, how
+to talk to her, when and whom to alert, daily update time), replies in their language (English → English,
+English + Telugu → Telugu, English + Hindi → Hindi) and saves everything as they talk. They can also **write about her** ("Tell Mitra about her", 🎤): Sarvam's AI fills in
 the form below for them to check and save. Or dictate into any box with Wispr Flow. The page holds:
 - **How Mitra calls her**, for example *"ఇందిరమ్మ గారు"*. Mitra uses this name in every sentence.
 - **Her conditions, allergies and usual problems** (what is normal for her), **how to talk to her** and **when to

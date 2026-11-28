@@ -27,6 +27,7 @@ const { extractMedicines } = require('./src/extract');
 const { talk } = require('./src/talk');
 const telegram = require('./src/telegram');
 const { profileFromSpeech } = require('./src/profile');
+const { interviewTurn } = require('./src/interview');
 const { doctorSummary, fullRecord, dailyUpdate } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -92,6 +93,30 @@ app.post('/api/patient/from-speech', async (req, res) => {
   const fields = await profileFromSpeech(text);
   if (!fields) return res.status(502).json({ error: 'Could not understand. Please try again.' });
   res.json({ fields });
+});
+
+// "Talk with Mitra": one interview turn. Saves what it heard straight away.
+app.post('/api/family/interview', async (req, res) => {
+  const text = String(req.body.text || '').slice(0, 2000);
+  if (!text.trim()) return res.status(400).json({ error: 'empty' });
+  if (!sarvam.hasKey()) return res.status(501).json({ error: 'Talking with Mitra needs the Sarvam key.' });
+  const turn = await interviewTurn(store.load(), text, req.body.history);
+  if (!turn) return res.status(502).json({ error: 'No answer from the AI, please say it again.' });
+  store.update((db) => {
+    Object.assign(db.patient, turn.fields);
+    const have = new Set(db.patient.contacts.map((c) => c.phone || c.name));
+    const fresh = cleanContacts(turn.contacts).filter((c) => !have.has(c.phone || c.name));
+    db.patient.contacts = db.patient.contacts.concat(fresh);
+  });
+  let medicinesAdded = [];
+  if (turn.medicines) {
+    const found = await extractMedicines(turn.medicines);
+    medicinesAdded = found.medicines;
+    store.update((db) => {
+      found.medicines.forEach((m) => db.medicines.push({ id: store.newId(), ...m, startDate: localDate(), photo: '', addedBy: 'family' }));
+    });
+  }
+  res.json({ ...turn, medicinesAdded });
 });
 
 // Family page extras: alerts and the dose log.
