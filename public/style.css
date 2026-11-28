@@ -37,7 +37,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100vh; }
   100% { box-shadow: 0 0 0 26px rgba(47, 111, 176, 0); }
 }
 
-.cards { display: flex; gap: 12px; overflow-x: auto; padding: 8px 16px 24px; max-width: 100%; }
+.cards { display: flex; justify-content: center; padding: 0 16px; max-width: 100%; }
 .card {
   min-width: 128px; background: var(--card); border: 2px solid var(--teal-soft); border-radius: 18px;
   padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 18px; color: var(--ink);
@@ -119,3 +119,18 @@ body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100vh; }
 .sheet.doctor-sheet { max-width: 760px; }
 .doctor-qr-row { display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .doctor-qr-row .qr { width: 150px; height: 150px; }
+
+/* Her screen: only the next dose */
+.next-dose { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 8px auto 24px; padding: 14px 18px;
+  background: var(--card); border: 2px solid var(--teal-soft); border-radius: 22px; color: var(--ink); font: inherit; max-width: 92vw; cursor: pointer; }
+.next-time { display: flex; flex-direction: column; align-items: center; }
+.next-time b { font-size: 30px; }
+.next-time span { font-size: 18px; color: #4f7178; }
+.next-pills { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.next-pill { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 18px; position: relative; }
+.next-pill img { width: 150px; height: 96px; object-fit: cover; border-radius: 14px; border: 1px solid #d6e6e9; }
+.next-pill .pill { font-size: 56px; }
+.next-pill.taken { opacity: .55; }
+.next-pill i { position: absolute; top: 4px; right: 6px; color: var(--ok); font-style: normal; font-size: 28px; }
+.next-after { font-size: 15px; color: #5f7f86; }
+.next-done { text-align: center; font-size: 20px; color: var(--ok); margin: 10px auto 24px; }

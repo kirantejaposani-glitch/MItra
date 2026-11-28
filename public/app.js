@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 // What Mitra says, in the patient's language.
 const PHRASES = {
   'te-IN': {
+    allDone: 'ఈరోజు మందులు అన్నీ అయిపోయాయి',
+    nextLabel: 'తర్వాత',
     liveOn: 'మాట్లాడండి, నేను వింటున్నాను. ముగించాలంటే మళ్ళీ నొక్కండి.',
     liveOff: 'సరే, తర్వాత మాట్లాడుకుందాం.',
     hold: 'ఆఁ, ఒక్క నిమిషం.',
@@ -30,6 +32,8 @@ const PHRASES = {
     missed: 'మాత్ర వేసుకోలేదు. కుటుంబానికి తెలియజేశాను.'
   },
   'hi-IN': {
+    allDone: 'आज की सारी दवाइयाँ हो गईं',
+    nextLabel: 'इसके बाद',
     liveOn: 'बोलिए, मैं सुन रहा हूँ. खत्म करने के लिए फिर दबाइए.',
     liveOff: 'ठीक है, बाद में बात करते हैं.',
     hold: 'हाँ, एक मिनट.',
@@ -56,6 +60,8 @@ const PHRASES = {
     missed: 'दवा नहीं ली गई. परिवार को बता दिया.'
   },
   'en-IN': {
+    allDone: 'All of today\'s medicines are done',
+    nextLabel: 'Next',
     liveOn: 'Talk to me, I am listening. Tap again to end.',
     liveOff: 'Okay, talk to you later.',
     hold: 'Hmm, one moment.',
@@ -458,17 +464,41 @@ async function refreshToday() {
   checkReminders();
 }
 
+// Her screen shows only what she must take NEXT: one time, its 1 or 2 tablets.
+// When those are done, it moves on to the next time on its own.
+function nextGroup() {
+  const pending = state.today.filter((s) => s.status === 'due' && minutesLate(s.time) <= LATE_LIMIT_MIN);
+  if (!pending.length) return null;
+  const time = pending[0].time;
+  const later = pending.find((s) => s.time !== time);
+  return { time, slots: state.today.filter((s) => s.time === time), after: later ? later.time : '' };
+}
+
+function clockLabel(t) {
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}
+
 function renderToday() {
   const box = $('today');
   box.innerHTML = '';
-  state.today.forEach((s) => {
-    const card = document.createElement('button');
-    card.className = `card ${s.status}`;
-    card.innerHTML = `${s.photo ? `<img src="${s.photo}" alt="">` : '<span class="pill">💊</span>'}
-      <b>${s.time}</b><span>${s.name}</span><i>${s.status === 'taken' ? '✓' : ''}</i>`;
-    card.addEventListener('click', () => speak(`${spokenTime(s.time)}. ${s.name} ${s.dose || ''}`));
-    box.appendChild(card);
-  });
+  const group = nextGroup();
+  if (!group) {
+    box.innerHTML = state.today.length ? `<div class="next-done">✓ ${say('allDone')}</div>` : '';
+    return;
+  }
+  const card = document.createElement('button');
+  card.className = 'next-dose';
+  card.innerHTML = `
+    <div class="next-time"><b>${clockLabel(group.time)}</b><span>${spokenTime(group.time)}</span></div>
+    <div class="next-pills">${group.slots.map((s) => `
+      <div class="next-pill ${s.status}">
+        ${s.photo ? `<img src="${s.photo}" alt="">` : '<span class="pill">💊</span>'}
+        <span>${s.name}</span>${s.status === 'taken' ? '<i>✓</i>' : ''}
+      </div>`).join('')}</div>
+    ${group.after ? `<div class="next-after">${say('nextLabel')}: ${clockLabel(group.after)}</div>` : ''}`;
+  card.addEventListener('click', () => speak(`${spokenTime(group.time)}. ${group.slots.map((s) => `${s.name} ${s.note || ''}`).join('. ')}`));
+  box.appendChild(card);
 }
 
 // Only ring for doses from the last 3 hours; older ones just stay on the cards.
