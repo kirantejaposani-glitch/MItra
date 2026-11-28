@@ -101,3 +101,5 @@ body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100vh; }
 .talk-log { flex: 1; max-height: 260px; overflow-y: auto; font-size: 15px; }
 .talk-mitra { color: var(--teal); margin: 4px 0; }
 .talk-you { color: var(--ink); margin: 4px 0; text-align: right; }
+.talk-mic-col { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px; text-align: center; }
+.mic.busy { opacity: .45; }

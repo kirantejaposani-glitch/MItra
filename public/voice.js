@@ -95,6 +95,13 @@ const Voice = (() => {
     });
   }
 
+  // Only one voice at a time: a new sentence stops the one still playing.
+  let current = null;
+  function stopSpeaking() {
+    if (current) { current.pause(); current = null; }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+
   // Short phrases that repeat ("one moment", "saved") are kept, so they play instantly next time.
   const cache = {};
 
@@ -109,10 +116,13 @@ const Voice = (() => {
     if (data.ok && text.length < 40) cache[key] = data;
     if (!data.ok) console.warn('Sarvam voice failed, using browser voice:', data.reason);
     if (!data.ok) return speakBrowser(text, lang);
+    stopSpeaking();
     const audio = new Audio(`data:audio/wav;base64,${data.audioBase64}`);
+    current = audio;
     return new Promise((resolve) => {
       audio.onended = resolve;
       audio.onerror = resolve;
+      audio.onpause = resolve;
       audio.play().catch(resolve);
     });
   }
@@ -199,5 +209,5 @@ const Voice = (() => {
     resumeWake();
   }
 
-  return { setup, setLanguage, supported, start, stop, speak, prefetch, startHandsFree, stopHandsFree, handsFreeSupported: () => Boolean(SR) };
+  return { setup, setLanguage, supported, start, stop, speak, prefetch, stopSpeaking, startHandsFree, stopHandsFree, handsFreeSupported: () => Boolean(SR) };
 })();

@@ -11,6 +11,13 @@ const FamilyTalk = (() => {
   let history = [];
   let replyLang = 'en-IN';
   let started = false;
+  let busy = false; // thinking or speaking: the mic waits
+
+  function setBusy(on) {
+    busy = on;
+    $id('talkMic').classList.toggle('busy', on);
+    $id('talkState').textContent = on ? 'Mitra is thinking…' : 'Hold to answer';
+  }
 
   function log(who, text) {
     const p = document.createElement('p');
@@ -25,8 +32,18 @@ const FamilyTalk = (() => {
     await Voice.speak(text, lang);
   }
 
+  let pressedAt = 0;
+  let pressMs = 0;
+
   async function onText(text) {
     $id('talkMic').classList.remove('listening');
+    // A quick tap (under half a second) is not an answer: ignore it quietly.
+    if (pressMs < 500) { $id('talkState').textContent = 'Hold to answer'; return; }
+    setBusy(true);
+    try { await turn(text); } finally { setBusy(false); }
+  }
+
+  async function turn(text) {
     if (!text) return say(replyLang === 'te-IN' ? 'వినిపించలేదు, మళ్ళీ చెప్పండి.' : replyLang === 'hi-IN' ? 'सुनाई नहीं दिया, फिर से बोलिए.' : 'Sorry, I could not hear that. Please say it again.', replyLang);
     log('you', text);
     const fillers = FILLERS[replyLang] || FILLERS['en-IN'];
@@ -57,18 +74,32 @@ const FamilyTalk = (() => {
     }
     Voice.setup({ sarvam: true, onText, language: 'unknown' });
     const mic = $id('talkMic');
+    let recording = false;
     mic.addEventListener('pointerdown', async (e) => {
       e.preventDefault();
+      if (busy) return;
       if (!started) {
         started = true;
+        setBusy(true);
         await say(FIRST, 'en-IN');
         history.push({ role: 'assistant', content: FIRST });
+        setBusy(false);
         return;
       }
+      Voice.stopSpeaking();
+      recording = true;
+      pressedAt = Date.now();
       mic.classList.add('listening');
+      $id('talkState').textContent = 'Listening… let go when done';
       Voice.start();
     });
-    const stop = (e) => { e.preventDefault(); Voice.stop(); };
+    const stop = (e) => {
+      e.preventDefault();
+      if (!recording) return;
+      recording = false;
+      pressMs = Date.now() - pressedAt;
+      Voice.stop();
+    };
     mic.addEventListener('pointerup', stop);
     mic.addEventListener('pointerleave', stop);
   }

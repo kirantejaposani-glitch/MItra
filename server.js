@@ -100,8 +100,10 @@ app.post('/api/family/interview', async (req, res) => {
   const text = String(req.body.text || '').slice(0, 2000);
   if (!text.trim()) return res.status(400).json({ error: 'empty' });
   if (!sarvam.hasKey()) return res.status(501).json({ error: 'Talking with Mitra needs the Sarvam key.' });
-  const turn = await interviewTurn(store.load(), text, req.body.history);
-  if (!turn) return res.status(502).json({ error: 'No answer from the AI, please say it again.' });
+  // The model sometimes returns only its thinking; try once more before giving up.
+  const turn = await interviewTurn(store.load(), text, req.body.history)
+    || await interviewTurn(store.load(), text, req.body.history);
+  if (!turn) return res.status(502).json({ error: 'Sorry, I did not catch that. Please say it again.' });
   store.update((db) => {
     Object.assign(db.patient, turn.fields);
     const have = new Set(db.patient.contacts.map((c) => c.phone || c.name));
@@ -165,7 +167,8 @@ app.post('/api/talk', async (req, res) => {
   const text = String(req.body.text || '').slice(0, 1000);
   if (!text.trim()) return res.status(400).json({ error: 'empty' });
   if (!sarvam.hasKey()) return res.status(501).json({ ok: false, reason: 'key not set' });
-  const out = await talk(store.load(), text, req.body.history, String(req.body.pendingNote || '').slice(0, 300), req.body.context === 'checkin' ? 'checkin' : '');
+  const args = [text, req.body.history, String(req.body.pendingNote || '').slice(0, 300), req.body.context === 'checkin' ? 'checkin' : ''];
+  const out = await talk(store.load(), ...args) || await talk(store.load(), ...args);
   if (!out) return res.status(502).json({ ok: false, reason: 'no reply' });
   res.json({ ok: true, ...out });
 });

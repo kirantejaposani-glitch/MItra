@@ -118,6 +118,7 @@ const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type'
 
 async function speak(text) {
   setStatus(text);
+  if (document.hidden) return; // another page is in front: show, do not talk over it
   await Voice.speak(text, lang());
 }
 
