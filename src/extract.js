@@ -39,6 +39,7 @@ async function extractWithSarvam(text) {
     body: JSON.stringify({
       model: CHAT_MODEL,
       temperature: 0,
+      max_tokens: 4000,
       messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: text }]
     })
   });
@@ -47,9 +48,14 @@ async function extractWithSarvam(text) {
     return null;
   }
   const data = await res.json();
-  const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  const parsed = firstJsonObject(content);
-  if (!parsed || !Array.isArray(parsed.medicines)) return null;
+  const message = (data && data.choices && data.choices[0] && data.choices[0].message) || {};
+  // The answer is normally in "content"; reasoning models may leave it in "reasoning_content".
+  const parsed = firstJsonObject(message.content) || firstJsonObject(message.reasoning_content);
+  if (!parsed || !Array.isArray(parsed.medicines)) {
+    console.error(`Sarvam chat gave no medicine list. It replied: ${JSON.stringify(message).slice(0, 400)}`);
+    return null;
+  }
+  console.log(`Sarvam understood: ${JSON.stringify(parsed.medicines)}`);
   return parsed.medicines;
 }
 
