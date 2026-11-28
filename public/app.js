@@ -364,14 +364,16 @@ async function fillDoctorCard() {
   $('doctorCard').innerHTML = HealthCard.render(state.record);
 }
 
+// Shows the doctor her summary, prescription and QR at once (no waiting for the AI).
 async function showDoctorScreen() {
-  const [share] = await Promise.all([post('/api/share'), fillDoctorCard()]);
+  if (!$('doctorOverlay').classList.contains('hidden')) return; // already showing
+  $('doctorSummary').textContent = '';
+  if (state.record) $('doctorCard').innerHTML = HealthCard.render(state.record);
+  show('doctorOverlay', true);
+  const [share] = await Promise.all([post('/api/share?quick=1'), fillDoctorCard()]);
   $('doctorQr').src = share.qr;
   $('doctorLink').href = share.url;
-  $('doctorSummary').textContent = share.spoken;
   $('doctorExpiry').textContent = `Valid until ${new Date(share.expiresAt).toLocaleTimeString()}`;
-  state.shareParts = share.parts;
-  show('doctorOverlay', true);
 }
 
 async function showPrescriptionScreen() {
@@ -385,17 +387,13 @@ async function showPrescriptionScreen() {
 }
 
 async function openDoctor() {
-  setStatus('…');
-  $('mic').classList.add('listening');
-  const [share] = await Promise.all([post('/api/share'), fillDoctorCard()]);
-  $('mic').classList.remove('listening');
-  $('doctorQr').src = share.qr;
-  $('doctorLink').href = share.url;
-  $('doctorSummary').textContent = share.spoken;
-  $('doctorExpiry').textContent = `Valid until ${new Date(share.expiresAt).toLocaleTimeString()}`;
-  state.shareParts = share.parts;
-  show('doctorOverlay', true);
-  await speakParts(share.parts);
+  await showDoctorScreen();
+  // The spoken summary is written by the AI in the background, then read out.
+  const sum = await api('/api/doctor-summary').catch(() => null);
+  if (!sum || $('doctorOverlay').classList.contains('hidden')) return;
+  $('doctorSummary').textContent = sum.spoken;
+  state.shareParts = sum.parts;
+  await speakParts(sum.parts);
 }
 
 // Mitra's sentences in English, her own words in her language.

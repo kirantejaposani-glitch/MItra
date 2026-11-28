@@ -140,6 +140,12 @@ app.post('/api/voice/ended', (req, res) => {
   res.json({ ok: true });
 });
 
+// Instant actions from the voice engine (she said "doctor", "medical shop"...).
+app.post('/api/voice/action', (req, res) => {
+  if (['doctor', 'prescription'].includes(req.body.action)) liveEvent(req.body.action, {});
+  res.json({ ok: true });
+});
+
 app.get('/api/voice/events', (req, res) => {
   const since = Number(req.query.since || 0);
   res.json({ events: liveEvents.filter((e) => e.id > since) });
@@ -461,8 +467,15 @@ app.post('/api/share', async (req, res) => {
   });
   const url = `${baseUrl(req)}/doctor.html?t=${token}`;
   const qr = await QRCode.toDataURL(url, { width: 320, margin: 1 });
+  // ?quick=1: just the QR, at once. The spoken summary comes from /api/doctor-summary.
+  if (req.query.quick) return res.json({ url, qr, expiresAt });
   const summary = await doctorSummary(store.load());
   res.json({ url, qr, expiresAt, spoken: summary.text, parts: summary.parts, source: summary.source });
+});
+
+app.get('/api/doctor-summary', async (req, res) => {
+  const summary = await doctorSummary(store.load());
+  res.json({ spoken: summary.text, parts: summary.parts, source: summary.source });
 });
 
 function checkShare(req, res, next) {

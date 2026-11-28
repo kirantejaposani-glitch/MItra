@@ -41,6 +41,11 @@ load_dotenv(override=True)
 MITRA_URL = os.getenv("MITRA_URL", "http://localhost:3000")
 # A warm voice for Telugu / Hindi / English; change with SARVAM_TTS_SPEAKER.
 VOICE = os.getenv("SARVAM_TTS_SPEAKER", "priya")
+# Words that mean "show the doctor / the prescription": acted on the moment she
+# finishes speaking, without waiting for the AI.
+DOCTOR_WORDS = ("doctor", "dr ", "డాక్టర్", "డాక్టరు", "వైద్యుడ", "डॉक्टर", "डाक्टर")
+SHOP_WORDS = ("medical shop", "pharmacy", "మెడికల్ షాప్", "మందుల షాప్", "मेडिकल", "दवा की दुकान")
+
 # End the conversation after this many seconds with nothing said.
 IDLE_SECONDS = int(os.getenv("LIVE_IDLE_SECONDS", "60"))
 
@@ -78,7 +83,12 @@ async def bot(runner_args: RunnerArguments):
     stt = SarvamSTTService(
         api_key=os.getenv("SARVAM_API_KEY"),
         # Sarvam detects when she stops speaking; "unknown" also handles mixed languages.
-        settings=SarvamSTTService.Settings(vad_signals=True, language="unknown"),
+        settings=SarvamSTTService.Settings(
+            vad_signals=True,
+            language="unknown",
+            # Hear her sooner, also while Mitra is talking, so she can interrupt.
+            high_vad_sensitivity=True,
+        ),
     )
     tts = SarvamTTSService(
         api_key=os.getenv("SARVAM_API_KEY"),
@@ -94,7 +104,7 @@ async def bot(runner_args: RunnerArguments):
             # Sarvam production guide: "none" turns thinking OFF for voice
             # (first word in ~0.3 s instead of ~9 s). "low" still thinks.
             reasoning_effort="none",
-            max_tokens=200,
+            max_tokens=120,  # short replies: easier to follow, easier to interrupt
         ),
     )
 
@@ -129,6 +139,11 @@ async def bot(runner_args: RunnerArguments):
     async def on_user_turn_stopped(aggregator, strategy, message):
         turn["user"] = (getattr(message, "content", None) or "").strip()
         turn["last"] = time.monotonic()
+        said = f" {turn['user'].lower()} "
+        if any(w in said for w in DOCTOR_WORDS):
+            await mitra_post("/api/voice/action", {"action": "doctor"})
+        elif any(w in said for w in SHOP_WORDS):
+            await mitra_post("/api/voice/action", {"action": "prescription"})
 
     @aggregators.assistant().event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):
