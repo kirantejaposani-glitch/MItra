@@ -97,6 +97,16 @@ app.post('/api/tts', async (req, res) => {
   res.status(out.ok ? 200 : 502).json(out);
 });
 
+// Open http://localhost:3000/api/voice-test in Chrome to hear Sarvam's voice directly.
+app.get('/api/voice-test', async (req, res) => {
+  if (!sarvam.hasKey()) return res.status(501).json({ ok: false, reason: 'key not set' });
+  const lang = String(req.query.lang || 'te-IN');
+  const text = String(req.query.text || 'నమస్కారం అమ్మా. నేను మిత్ర. మాత్ర వేసుకునే సమయం అయ్యింది.');
+  const out = await sarvam.textToSpeech(text, lang);
+  if (!out.ok) return res.status(502).json(out);
+  res.type('audio/wav').send(Buffer.from(out.audioBase64, 'base64'));
+});
+
 // ---------- symptoms (things she tells Mitra) ----------
 
 app.post('/api/symptoms', (req, res) => {
