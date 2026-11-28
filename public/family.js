@@ -36,6 +36,7 @@ async function load() {
   fillPatient(rec.patient);
   renderMeds(rec.medicines);
   renderDocs(rec.documents);
+  $('healthCard').innerHTML = HealthCard.render(rec);
   renderList('visitList', rec.visits, (v) => `<span class="when">${fmt(v.at)}</span><span>${v.doctor} ${v.place ? '· ' + v.place : ''} ${v.note}</span>`);
   renderList('symptomList', rec.symptoms, (s) => `<span class="when">${fmt(s.at)}</span><span>${s.text}</span>`);
   renderList('alertList', full.alerts || [], (a) => `<span class="when">${fmt(a.at)}</span><span>${a.level === 'urgent' ? '🔴' : '🟠'} ${a.text}</span>`);

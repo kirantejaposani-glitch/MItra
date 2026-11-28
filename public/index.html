@@ -52,11 +52,16 @@
 
   <!-- Talk to the doctor -->
   <div id="doctorOverlay" class="overlay hidden">
-    <div class="sheet">
-      <p class="small">Doctor, please scan to see the full record and add your prescription.</p>
-      <img id="doctorQr" class="qr" alt="QR code for the doctor">
-      <p class="small" id="doctorExpiry"></p>
-      <p class="small"><a id="doctorLink" target="_blank">Open the record on this device</a></p>
+    <div class="sheet doctor-sheet">
+      <div id="doctorCard"></div>
+      <div class="doctor-qr-row">
+        <img id="doctorQr" class="qr" alt="QR code for the doctor">
+        <div>
+          <p class="small">Doctor, scan to see all her prescriptions, tests and X-rays, and to add your prescription.</p>
+          <p class="small" id="doctorExpiry"></p>
+          <p class="small"><a id="doctorLink" target="_blank">Open the full record on this device</a></p>
+        </div>
+      </div>
       <p class="summary" id="doctorSummary"></p>
       <button class="ghost" id="doctorRepeat">🔊</button>
       <button class="ghost" id="doctorClose">✕</button>
@@ -85,6 +90,7 @@
   <script src="/speaktime.js"></script>
   <script src="/voice.js"></script>
   <script src="/live.js"></script>
+  <script src="/health-card.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -26,15 +26,10 @@ async function load() {
   const res = await fetch(`/api/doctor/${token}`);
   const data = await res.json();
   if (!res.ok) return showError(data.error || 'Could not open the record.');
-  const p = data.patient;
   $('record').classList.remove('hidden');
-  $('patientName').textContent = p.name;
-  $('patientInfo').textContent = [p.age && `Age ${p.age}`, p.conditions && `Known: ${p.conditions}`].filter(Boolean).join(' · ');
+  $('healthCard').innerHTML = HealthCard.render(data);
   fill('symptoms', data.symptoms, (s) => `<span class="when">${fmt(s.at)}</span><span>${s.text}</span>`);
-  fill('meds', data.medicines, (m) => `${m.photo ? `<img src="${m.photo}" alt="">` : '💊'}<span><b>${m.name}</b> ${m.dose} · ${m.times.join(', ')} ${m.days ? `· ${m.days} days` : ''} <span class="muted">(added by ${m.addedBy || 'family'})</span></span>`);
   fill('visits', data.visits, (v) => `<span class="when">${fmt(v.at)}</span><span>${v.doctor} ${v.place ? '· ' + v.place : ''} ${v.note}</span>`);
-  const a = data.adherence;
-  $('adherence').textContent = a.taken + a.missed ? `Last 14 days: ${a.taken} doses taken, ${a.missed} missed.` : '';
   const docs = $('docs');
   docs.innerHTML = '';
   data.documents.forEach((d) => {

@@ -353,8 +353,13 @@ async function confirmNo() {
 
 // ---------- doctor ----------
 
+async function fillDoctorCard() {
+  await loadRecord();
+  $('doctorCard').innerHTML = HealthCard.render(state.record);
+}
+
 async function showDoctorScreen() {
-  const share = await post('/api/share');
+  const [share] = await Promise.all([post('/api/share'), fillDoctorCard()]);
   $('doctorQr').src = share.qr;
   $('doctorLink').href = share.url;
   $('doctorSummary').textContent = share.spoken;
@@ -376,7 +381,7 @@ async function showPrescriptionScreen() {
 async function openDoctor() {
   setStatus('…');
   $('mic').classList.add('listening');
-  const share = await post('/api/share');
+  const [share] = await Promise.all([post('/api/share'), fillDoctorCard()]);
   $('mic').classList.remove('listening');
   $('doctorQr').src = share.qr;
   $('doctorLink').href = share.url;
