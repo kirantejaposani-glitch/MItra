@@ -5,6 +5,26 @@ const Live = (() => {
   let pc = null;
   let mic = null;
   let audio = null;
+  let ctx = null;
+  const meters = { her: null, mitra: null };
+
+  // How loud a stream is right now, 0..1 (drives the orb).
+  function meter(stream) {
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const buf = new Uint8Array(analyser.fftSize);
+    return () => {
+      analyser.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i += 1) sum += ((buf[i] - 128) / 128) ** 2;
+      return Math.min(1, Math.sqrt(sum / buf.length) * 4);
+    };
+  }
+
+  function levels() {
+    return { her: meters.her ? meters.her() : 0, mitra: meters.mitra ? meters.mitra() : 0 };
+  }
 
   function waitForIce(conn) {
     if (conn.iceGatheringState === 'complete') return Promise.resolve();
@@ -29,11 +49,19 @@ const Live = (() => {
     mic = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
+    try {
+      ctx = new AudioContext();
+      meters.her = meter(mic);
+    } catch (err) { ctx = null; }
     pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
     mic.getAudioTracks().forEach((t) => pc.addTrack(t, mic));
     audio = new Audio();
     audio.autoplay = true;
-    pc.ontrack = (e) => { audio.srcObject = e.streams[0]; audio.play().catch(() => {}); };
+    pc.ontrack = (e) => {
+      audio.srcObject = e.streams[0];
+      audio.play().catch(() => {});
+      if (ctx) { try { meters.mitra = meter(e.streams[0]); } catch (err) { meters.mitra = null; } }
+    };
     pc.onconnectionstatechange = () => {
       if (!pc) return;
       if (pc.connectionState === 'connected') onState('live');
@@ -55,9 +83,13 @@ const Live = (() => {
     if (mic) mic.getTracks().forEach((t) => t.stop());
     if (pc) pc.close();
     if (audio) { audio.srcObject = null; }
+    if (ctx) ctx.close().catch(() => {});
+    ctx = null;
+    meters.her = null;
+    meters.mitra = null;
     pc = null;
     mic = null;
   }
 
-  return { start, stop, active: () => Boolean(pc) || starting };
+  return { start, stop, levels, active: () => Boolean(pc) || starting };
 })();

@@ -606,12 +606,35 @@ async function toggleLive() {
   liveSince = Date.now();
   Voice.stopHandsFree();
   await Live.start((s) => {
-    if (s === 'live') { $('mic').classList.add('listening'); setStatus(say('liveOn')); }
+    if (s === 'live') {
+      $('mic').classList.add('listening');
+      setStatus(say('liveOn'));
+      if (!orbFrame) orbFrame = requestAnimationFrame(animateOrb);
+    }
     if (s === 'connecting') setStatus('…');
     if (s === 'ended') liveEnded();
   }).catch(() => { setStatus('…'); resumeWakeWord(); });
   clearInterval(livePoll);
   livePoll = setInterval(pollLiveEvents, 1500);
+}
+
+// The orb follows the voices: it swells when she speaks, and dances when Mitra speaks.
+let orbFrame = 0;
+let orbLevel = 0;
+
+function animateOrb() {
+  const mic = $('mic');
+  if (!Live.active()) {
+    mic.style.setProperty('--lvl', 0);
+    mic.classList.remove('speaking');
+    orbFrame = 0;
+    return;
+  }
+  const l = Live.levels();
+  orbLevel = orbLevel * 0.7 + Math.max(l.her, l.mitra) * 0.3;
+  mic.style.setProperty('--lvl', orbLevel.toFixed(3));
+  mic.classList.toggle('speaking', l.mitra > 0.08 && l.mitra >= l.her);
+  orbFrame = requestAnimationFrame(animateOrb);
 }
 
 function liveEnded() {
