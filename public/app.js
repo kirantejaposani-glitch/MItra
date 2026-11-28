@@ -155,16 +155,36 @@ function remember(role, content) {
   state.history = state.history.slice(-8);
 }
 
-// If the AI takes more than a moment, say a short "one moment" so she knows Mitra heard her.
+// If the AI takes more than a moment, Mitra says a short natural filler so she knows it heard her.
+// A different one each time; a second one if the wait is long.
+const HOLDS = {
+  'te-IN': ['ఆఁ, ఒక్క నిమిషం…', 'నాకు అర్థమైంది ఏంటంటే…', 'మీరు చెప్తున్నది ఏంటంటే…', 'నాకు వినబడింది ఏంటంటే…', 'సరే, చెప్తాను…', 'ఆఁ, ఆలోచిస్తున్నాను…'],
+  'hi-IN': ['हाँ, एक मिनट…', 'मैं समझा कि…', 'आप कह रहे हैं कि…', 'मैंने सुना कि…', 'ठीक है, बताता हूँ…'],
+  'en-IN': ['Hmm, one moment…', 'So what I understood is…', 'What you are saying is…', 'Okay, let me tell you…']
+};
+const HOLDS_LONG = { 'te-IN': 'ఇంకొక్క క్షణం…', 'hi-IN': 'बस एक पल और…', 'en-IN': 'Just a moment more…' };
 const HOLD_AFTER_MS = 1200;
+const HOLD_AGAIN_MS = 6000;
+let lastHold = '';
+
+function pickHold() {
+  const list = HOLDS[lang()] || HOLDS['en-IN'];
+  const choices = list.filter((h) => h !== lastHold);
+  lastHold = choices[Math.floor(Math.random() * choices.length)];
+  return lastHold;
+}
 
 async function converse(text, intent, pendingNote, context) {
   setStatus('…');
   $('mic').classList.add('listening');
   let holding = null;
-  const timer = setTimeout(() => { holding = Voice.speak(say('hold'), lang()); }, HOLD_AFTER_MS);
+  const timer = setTimeout(() => { holding = Voice.speak(pickHold(), lang()); }, HOLD_AFTER_MS);
+  const timer2 = setTimeout(() => {
+    holding = Promise.resolve(holding).then(() => Voice.speak(HOLDS_LONG[lang()] || HOLDS_LONG['en-IN'], lang()));
+  }, HOLD_AGAIN_MS);
   const out = await post('/api/talk', { text, history: state.history, pendingNote, context }).catch(() => ({ ok: false }));
   clearTimeout(timer);
+  clearTimeout(timer2);
   if (holding) await holding;
   $('mic').classList.remove('listening');
   if (!out.ok) return fallbackReply(text, intent);
@@ -587,7 +607,9 @@ async function init() {
   bindMic();
   bindButtons();
   bindHandsFree();
-  if (state.sarvam) ['hold', 'saved', 'okay'].forEach((k) => Voice.prefetch(say(k), lang()));
+  if (state.sarvam) {
+    [...(HOLDS[lang()] || []), HOLDS_LONG[lang()], say('saved'), say('okay')].forEach((t) => Voice.prefetch(t, lang()));
+  }
   if (!Voice.supported()) setStatus('Voice not supported in this browser. Use Chrome. ⌨');
   await refreshToday();
   setInterval(refreshToday, 20 * 1000);
