@@ -50,6 +50,7 @@ npm start
 |---|---|
 | `SARVAM_API_KEY` | Understanding spoken prescriptions in Telugu/Hindi (Sarvam chat), and better speech recognition and natural voice for Indian languages and accents, using [Sarvam AI](https://dashboard.sarvam.ai). Without it, `/api/stt` and `/api/tts` answer "key not set" and the browser voice is used. |
 | `PUBLIC_URL` | The public address of your server, used inside the doctor's QR code. |
+| `TELEGRAM_BOT_TOKEN` | **Automatic family alerts** on Telegram: urgent alerts and missed tablets instantly, and a daily update at the family's chosen time. Family members link themselves with a private "Connect on Telegram" link on the family page, so strangers who find the bot get nothing. |
 
 Copy `.env.example` to `.env` and fill in the values.
 

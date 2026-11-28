@@ -40,11 +40,12 @@ async function load() {
   renderList('symptomList', rec.symptoms, (s) => `<span class="when">${fmt(s.at)}</span><span>${s.text}</span>`);
   renderList('alertList', full.alerts || [], (a) => `<span class="when">${fmt(a.at)}</span><span>${a.level === 'urgent' ? '🔴' : '🟠'} ${a.text}</span>`);
   renderDailyUpdate();
+  renderTelegram();
 }
 
 function fillPatient(p) {
   const f = $('patientForm');
-  ['name', 'callName', 'age', 'language', 'conditions', 'allergies', 'usualProblems', 'talkGuide', 'alertGuide', 'familyName', 'familyPhone']
+  ['name', 'callName', 'age', 'language', 'conditions', 'allergies', 'usualProblems', 'talkGuide', 'alertGuide', 'familyName', 'familyPhone', 'dailyTime']
     .forEach((k) => { f.elements[k].value = p[k] || ''; });
   renderContacts(p.contacts || []);
   f.elements.emergencyNumbers.value = (p.emergencyNumbers || []).join(', ');
@@ -93,6 +94,55 @@ $('saveContacts').onclick = async () => {
   $('contactsNote').textContent = res.ok ? 'Saved ✓' : 'Could not save';
   load();
 };
+
+// ---------- Telegram: automatic alerts ----------
+
+async function renderTelegram() {
+  const t = await (await fetch('/api/telegram')).json();
+  const box = $('telegramBox');
+  if (!t.enabled) {
+    box.innerHTML = '<p class="muted">Not set up. Add TELEGRAM_BOT_TOKEN to the .env file to send alerts automatically.</p>';
+    return;
+  }
+  if (!t.link) {
+    box.innerHTML = '<p class="muted">Connecting to Telegram… refresh in a few seconds.</p>';
+    return;
+  }
+  box.innerHTML = `
+    <p>Each family member opens this link on their phone and presses <b>Start</b>:</p>
+    <p><a class="button-link" target="_blank" href="${t.link}">Connect on Telegram</a> <span class="muted">${t.link}</span></p>
+    <div id="tgChats"></div>
+    <button type="button" id="tgSave">Save choices</button>
+    <button type="button" id="tgTest" class="ghost">Send a test update now</button>
+    <p class="saved-note" id="tgNote"></p>`;
+  const list = $('tgChats');
+  if (!t.chats.length) list.innerHTML = '<p class="muted">Nobody connected yet.</p>';
+  t.chats.forEach((c) => {
+    const row = document.createElement('div');
+    row.className = 'contact';
+    row.dataset.chat = c.chatId;
+    row.innerHTML = `<b>${c.name}</b><span></span><span></span>
+      <label><input type="checkbox" data-k="urgent" ${c.urgent ? 'checked' : ''}> Urgent alerts</label>
+      <label><input type="checkbox" data-k="missed" ${c.missed ? 'checked' : ''}> Missed tablets</label>
+      <label><input type="checkbox" data-k="daily" ${c.daily ? 'checked' : ''}> Daily update</label>
+      <label><input type="checkbox" data-k="remove"> Disconnect</label>`;
+    list.appendChild(row);
+  });
+  $('tgSave').onclick = async () => {
+    const chats = [...list.querySelectorAll('[data-chat]')].map((row) => {
+      const c = { chatId: Number(row.dataset.chat) };
+      row.querySelectorAll('[data-k]').forEach((el) => { c[el.dataset.k] = el.checked; });
+      return c;
+    });
+    await fetch('/api/telegram', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chats }) });
+    $('tgNote').textContent = 'Saved ✓';
+    renderTelegram();
+  };
+  $('tgTest').onclick = async () => {
+    const out = await (await fetch('/api/telegram/test', { method: 'POST' })).json();
+    $('tgNote').textContent = out.sent ? `Sent to ${out.sent} ✓` : 'Nobody connected with "Daily update" ticked.';
+  };
+}
 
 async function renderDailyUpdate() {
   const out = await (await fetch('/api/family/update')).json();

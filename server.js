@@ -25,6 +25,7 @@ const { detectIntent, detectYesNo } = require('./src/intent');
 const { parseTimes } = require('./src/times');
 const { extractMedicines } = require('./src/extract');
 const { talk } = require('./src/talk');
+const telegram = require('./src/telegram');
 const { doctorSummary, fullRecord, dailyUpdate } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -73,7 +74,7 @@ function cleanContacts(list) {
 
 app.put('/api/patient', (req, res) => {
   const allowed = ['name', 'age', 'language', 'familyName', 'familyPhone', 'emergencyNumbers', 'conditions',
-    'callName', 'allergies', 'usualProblems', 'talkGuide', 'alertGuide', 'contacts'];
+    'callName', 'allergies', 'usualProblems', 'talkGuide', 'alertGuide', 'contacts', 'dailyTime'];
   if ('contacts' in req.body) req.body.contacts = cleanContacts(req.body.contacts);
   const patient = store.update((db) => {
     allowed.filter((k) => k in req.body).forEach((k) => { db.patient[k] = req.body[k]; });
@@ -93,6 +94,28 @@ app.get('/api/family/update', (req, res) => {
   const db = store.load();
   res.json({ text: dailyUpdate(db, localDate()), contacts: db.patient.contacts.filter((c) => c.daily && c.phone) });
 });
+
+// Telegram: connection link, linked family members and their alert choices.
+app.get('/api/telegram', (req, res) => res.json(telegram.status()));
+app.put('/api/telegram', (req, res) => {
+  telegram.updateChats(Array.isArray(req.body.chats) ? req.body.chats : []);
+  res.json(telegram.status());
+});
+app.post('/api/telegram/test', async (req, res) => {
+  const sent = await telegram.notify('daily', dailyUpdate(store.load(), localDate()));
+  res.json({ sent });
+});
+
+// Sends the daily update once a day at the family's chosen time.
+async function dailyUpdateTick() {
+  if (!telegram.enabled()) return;
+  const db = store.load();
+  const today = localDate();
+  const now = new Date().toTimeString().slice(0, 5);
+  if ((db.telegram || {}).lastDaily === today || now < (db.patient.dailyTime || '20:00')) return;
+  store.update((d) => { d.telegram = { ...(d.telegram || {}), lastDaily: today }; });
+  await telegram.notify('daily', dailyUpdate(store.load(), today));
+}
 
 // ---------- voice understanding ----------
 
@@ -257,7 +280,7 @@ app.post('/api/doses', (req, res) => {
 });
 
 // Missed reminder: record an alert for the family. Real SMS/call needs a provider key.
-app.post('/api/alerts', (req, res) => {
+app.post('/api/alerts', async (req, res) => {
   const alert = store.update((db) => {
     const level = ['urgent', 'missed'].includes(req.body.level) ? req.body.level : 'missed';
     const a = { id: store.newId(), level, text: String(req.body.text || 'Alert'), at: store.now() };
@@ -266,7 +289,8 @@ app.post('/api/alerts', (req, res) => {
   });
   const db = store.load();
   const to = db.patient.contacts.filter((c) => c[alert.level] && c.phone).map((c) => ({ name: c.name, phone: c.phone }));
-  res.json({ ...alert, to });
+  const telegramSent = await telegram.notify(alert.level, alert.text);
+  res.json({ ...alert, to, telegramSent });
 });
 
 // ---------- documents: prescriptions, test reports, x-rays ----------
@@ -360,6 +384,9 @@ if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`Mitra is running on http://localhost:${PORT}`);
     console.log(`Sarvam voice: ${sarvam.hasKey() ? 'ON' : 'key not set (using the browser voice instead)'}`);
+    if (!telegram.enabled()) console.log('Telegram alerts: key not set (alerts stay on the family page)');
+    telegram.poll();
+    setInterval(() => dailyUpdateTick().catch((err) => console.error('Daily update:', err.message)), 60 * 1000);
   });
 }
 

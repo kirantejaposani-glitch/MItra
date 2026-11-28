@@ -22,7 +22,8 @@ const EMPTY_DB = {
     usualProblems: '',     // long-standing complaints that are normal for her
     talkGuide: '',         // family's guidance: how to talk to her
     alertGuide: '',        // family's guidance: when to alert
-    contacts: []           // { name, relation, phone, urgent, missed, daily }
+    contacts: [],          // { name, relation, phone, urgent, missed, daily }
+    dailyTime: '20:00'     // when the daily update goes to the family
   },
   symptoms: [],      // { id, text, at }
   medicines: [],     // { id, name, dose, times: ['08:00'], days, startDate, photo, note }
@@ -30,7 +31,8 @@ const EMPTY_DB = {
   visits: [],        // { id, doctor, place, note, at }
   doseLog: [],       // { id, medicineId, date, time, status: 'taken'|'missed', at }
   alerts: [],        // { id, text, at }
-  shares: []         // { token, expiresAt, createdAt }
+  shares: [],        // { token, expiresAt, createdAt }
+  telegram: { code: '', chats: [], lastDaily: '' }
 };
 
 function ensureDirs() {

@@ -31,6 +31,7 @@
       <input name="familyName" placeholder="Main family member name">
       <input name="familyPhone" placeholder="Main family phone number" inputmode="tel">
       <input name="emergencyNumbers" placeholder="Emergency numbers, comma separated (e.g. 108)">
+      <label class="muted">Daily update time <input name="dailyTime" type="time"></label>
       <button>Save</button>
     </form>
 
@@ -40,6 +41,9 @@
     <button type="button" id="addContact" class="ghost">+ Add family member</button>
     <button type="button" id="saveContacts">Save contacts</button>
     <p class="saved-note" id="contactsNote"></p>
+
+    <h2>Telegram alerts (automatic)</h2>
+    <div id="telegramBox"></div>
 
     <h2>Today's update</h2>
     <pre id="dailyUpdate" class="update"></pre>
