@@ -10,6 +10,11 @@ const RULES = [
       'मदद', 'बचाओ', 'एम्बुलेंस']
   },
   {
+    intent: 'UNDO',
+    words: ['delete that', 'remove that', 'that is wrong', "that's wrong", 'అది తప్పు', 'అది తీసేయ్', 'అది తీసేయి',
+      'తీసేయ్', 'తీసేయండి', 'అది కాదు', 'हटा दो', 'मिटा दो', 'वो गलत है', 'गलत है']
+  },
+  {
     intent: 'DOCTOR_MODE',
     words: ['talk to the doctor', 'talk to doctor', 'tell the doctor', 'doctor tho', 'doctor ki cheppu',
       'డాక్టర్ తో', 'డాక్టర్‌తో', 'డాక్టర్ గారికి', 'doctor se baat', 'डॉक्टर से बात', 'डॉक्टर को बताओ',

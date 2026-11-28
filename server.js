@@ -124,7 +124,11 @@ app.get('/api/voice-test', async (req, res) => {
 app.post('/api/symptoms', (req, res) => {
   const text = String(req.body.text || '').trim();
   if (!text) return res.status(400).json({ error: 'empty' });
+  // Same note again within a day: keep the first one, do not save twice.
+  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
   const entry = store.update((db) => {
+    const same = db.symptoms.find((x) => x.text.trim() === text && new Date(x.at).getTime() > dayAgo);
+    if (same) return { ...same, duplicate: true };
     const s = { id: store.newId(), text, at: store.now() };
     db.symptoms.push(s);
     return s;

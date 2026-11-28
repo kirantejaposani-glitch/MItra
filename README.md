@@ -73,9 +73,11 @@ a computer without a microphone.
 
 With `SARVAM_API_KEY` set, anything she says that is not a clear command goes to Sarvam's chat model
 (`sarvam-105b`). It knows her medicines and recent notes and answers like a caring grandchild, in her language,
-in one to three short sentences that Mitra speaks aloud. For example: *"హలో మిత్ర"* gets a greeting back, and
-*"నాకు మోకాలు నొప్పిగా ఉంది"* ("my knee hurts") gets *"అయ్యో అమ్మా, మోకాలు నొప్పిగా ఉందా? ఇది రాసి పెట్టనా?"*
-("Oh Amma, does your knee hurt? Shall I write it down?"). Her answer to that decides whether the note is saved.
+in one or two short sentences that Mitra speaks aloud. When she mentions a new symptom, Mitra **saves it
+automatically** and says it will tell the doctor at her next visit, so she never has to answer yes/no for it.
+Repeats are not saved twice. If Mitra got it wrong, she says *"అది తప్పు, తీసేయ్"* ("that's wrong, remove it").
+Medicine schedules still get one spoken read-back ("సరేనా?", "is that right?") before saving, because a wrong
+dose or time could harm her.
 Mitra never diagnoses and never suggests or changes medicines. Without a key, or with no internet, Mitra uses its
 simple built-in replies.
 

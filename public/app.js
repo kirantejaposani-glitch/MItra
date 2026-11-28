@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 // What Mitra says, in the patient's language.
 const PHRASES = {
   'te-IN': {
+    undone: 'సరే, అది తీసేశాను.',
+    nothingToUndo: 'తీసేయడానికి ఏమీ లేదు.',
     hello: 'నమస్కారం అమ్మా. చెప్పండి, నేను వింటున్నాను.',
     medsHeard: 'మందులు: {x}. సరేనా?',
     medsSaved: 'మందులు సేవ్ చేశాను. సమయానికి గుర్తు చేస్తాను.',
@@ -22,6 +24,8 @@ const PHRASES = {
     missed: 'మాత్ర వేసుకోలేదు. కుటుంబానికి తెలియజేశాను.'
   },
   'hi-IN': {
+    undone: 'ठीक है, वो हटा दिया.',
+    nothingToUndo: 'हटाने के लिए कुछ नहीं है.',
     hello: 'नमस्ते अम्मा. बोलिए, मैं सुन रहा हूँ.',
     medsHeard: 'दवाइयाँ: {x}. ठीक है?',
     medsSaved: 'दवाइयाँ सेव कर लीं. समय पर याद दिलाऊँगा.',
@@ -40,6 +44,8 @@ const PHRASES = {
     missed: 'दवा नहीं ली गई. परिवार को बता दिया.'
   },
   'en-IN': {
+    undone: 'Okay, I removed that.',
+    nothingToUndo: 'There is nothing to remove.',
     hello: 'Hello Amma. Tell me, I am listening.',
     medsHeard: 'Medicines: {x}. Is that right?',
     medsSaved: 'Medicines saved. I will remind you on time.',
@@ -111,6 +117,7 @@ async function handleSpeech(text) {
   if (intent === 'SHOW_PRESCRIPTION') return openPrescription();
   if (intent === 'LIST_MEDICINES' && !state.sarvam) return listMedicines();
   if (intent === 'EMERGENCY') return emergency();
+  if (intent === 'UNDO') return undoLastNote();
   if (intent === 'DONE') return markLatestDue();
   if (intent === 'MEDICINE') return askMedicines(text);
   if (state.sarvam) return converse(text, intent);
@@ -133,27 +140,18 @@ async function converse(text, intent, pendingNote) {
   if (!out.ok) return fallbackReply(text, intent);
   remember('user', text);
   remember('assistant', out.reply);
-  if (out.action === 'save_note' && pendingNote) return saveNote(pendingNote, out.reply);
   if (out.action === 'emergency') return emergency();
   if (out.action === 'doctor') return openDoctor();
   if (out.action === 'prescription') return openPrescription();
-  if (out.note) return askToSaveNote(out.note, out.reply);
+  // Symptoms are saved straight away; Mitra's reply already says it noted them.
+  if (out.note) await post('/api/symptoms', { text: out.note });
   await speak(out.reply);
 }
 
-async function saveNote(note, reply) {
-  await post('/api/symptoms', { text: note });
-  await speak(reply || say('saved'));
-}
-
-// Mitra has already asked "shall I note it?" in its own words; save after "yes".
-async function askToSaveNote(note, reply) {
-  state.mode = 'confirm';
-  state.pending = note;
-  state.unclearCount = 0;
-  $('confirmText').textContent = note;
-  show('confirmOverlay', true);
-  await speak(reply);
+// "That's wrong, remove it": deletes the last thing she told Mitra.
+async function undoLastNote() {
+  const out = await api('/api/symptoms/last', { method: 'DELETE' });
+  await speak(out.removed ? say('undone') : say('nothingToUndo'));
 }
 
 async function fallbackReply(text, intent) {
