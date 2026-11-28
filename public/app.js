@@ -712,6 +712,7 @@ function bindButtons() {
   $('reminderDone').onclick = markTaken;
   $('reminderOverlay').addEventListener('click', (e) => { if (e.target.id === 'reminderOverlay') snoozeReminder(); });
   $('doctorClose').onclick = () => show('doctorOverlay', false);
+  $('doctorCloseTop').onclick = () => show('doctorOverlay', false);
   $('doctorRepeat').onclick = () => speakParts(state.shareParts);
   $('rxClose').onclick = () => show('rxOverlay', false);
   $('alertClose').onclick = () => show('alertOverlay', false);
