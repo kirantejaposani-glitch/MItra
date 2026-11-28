@@ -55,7 +55,9 @@ async function textToSpeech(text, languageCode) {
       'api-subscription-key': process.env.SARVAM_API_KEY,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ text, target_language_code: languageCode || 'te-IN', model: TTS_MODEL, speaker: TTS_SPEAKER })
+    body: JSON.stringify({ text, target_language_code: languageCode || 'te-IN', model: TTS_MODEL, speaker: TTS_SPEAKER }),
+    // Never keep her waiting: after 8 s the browser's own voice speaks instead.
+    signal: AbortSignal.timeout(Number(process.env.TTS_TIMEOUT_MS || 8000))
   }).catch((err) => offline('voice', err));
   if (!res) return { ok: false, reason: 'sarvam not reachable' };
   if (!res.ok) return failed('voice (text-to-speech)', res);
