@@ -32,7 +32,7 @@ function firstJsonObject(text) {
 }
 
 async function extractWithSarvam(text) {
-  const reply = await sarvamChat(SYSTEM_PROMPT, text, 'prescription');
+  const reply = await sarvamChat(SYSTEM_PROMPT, text, 'prescription', undefined, 'low'); // reading a prescription deserves a little thinking
   if (!reply) return null;
   const fromThinking = lastJsonObject(reply.reasoning);
   const parsed = firstJsonObject(reply.content) || (fromThinking && Array.isArray(fromThinking.medicines) ? fromThinking : null);

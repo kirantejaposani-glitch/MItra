@@ -11,15 +11,16 @@ function stripThinking(text) {
   return String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<think>[\s\S]*$/g, '').trim();
 }
 
-function requestBody(model, system, user) {
+// Thinking: "none" (fast, the default) or "low" (a little thinking, for reading prescriptions).
+// Sarvam's guide: only "none" really turns thinking off; it cut answers from ~9 s to well under 1 s.
+function requestBody(model, system, user, effort) {
   const body = {
     model: model || CHAT_MODEL,
     temperature: 0,
-    max_tokens: 4000,
+    max_tokens: effort === 'none' ? 1200 : 4000,
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
   };
-  // Keep the model's thinking short, so the answer comes faster and is not cut off.
-  if (reasoningEffortSupported) body.reasoning_effort = 'low';
+  if (reasoningEffortSupported) body.reasoning_effort = effort;
   return body;
 }
 
@@ -27,20 +28,21 @@ async function post(body, label) {
   return fetch(CHAT_URL, {
     method: 'POST',
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(Number(process.env.CHAT_TIMEOUT_MS || 45000))
   }).catch((err) => { console.error(`Sarvam chat (${label}) not reachable: ${err.message}`); return null; });
 }
 
-async function sarvamChat(system, user, label, model) {
+async function sarvamChat(system, user, label, model, effort = process.env.SARVAM_REASONING || 'none') {
   if (!process.env.SARVAM_API_KEY) return null;
   const t0 = Date.now();
-  let res = await post(requestBody(model, system, user), label);
+  let res = await post(requestBody(model, system, user, effort), label);
   // If this model does not accept reasoning_effort, try once more without it.
   if (res && res.status === 400 && reasoningEffortSupported) {
     const text = await res.text().catch(() => '');
     if (/reasoning/i.test(text)) {
       reasoningEffortSupported = false;
-      res = await post(requestBody(model, system, user), label);
+      res = await post(requestBody(model, system, user, effort), label);
     }
   }
   if (!res) return null;
