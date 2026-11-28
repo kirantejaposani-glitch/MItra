@@ -19,6 +19,7 @@ const EMPTY_DB = {
     conditions: '',
     callName: '',          // how Mitra addresses her, e.g. "ఇందిరమ్మ గారు"
     allergies: '',
+    usualProblems: '',     // long-standing complaints that are normal for her
     talkGuide: '',         // family's guidance: how to talk to her
     alertGuide: '',        // family's guidance: when to alert
     contacts: []           // { name, relation, phone, urgent, missed, daily }

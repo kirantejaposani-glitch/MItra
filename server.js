@@ -73,7 +73,7 @@ function cleanContacts(list) {
 
 app.put('/api/patient', (req, res) => {
   const allowed = ['name', 'age', 'language', 'familyName', 'familyPhone', 'emergencyNumbers', 'conditions',
-    'callName', 'allergies', 'talkGuide', 'alertGuide', 'contacts'];
+    'callName', 'allergies', 'usualProblems', 'talkGuide', 'alertGuide', 'contacts'];
   if ('contacts' in req.body) req.body.contacts = cleanContacts(req.body.contacts);
   const patient = store.update((db) => {
     allowed.filter((k) => k in req.body).forEach((k) => { db.patient[k] = req.body[k]; });

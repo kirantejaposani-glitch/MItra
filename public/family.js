@@ -44,7 +44,7 @@ async function load() {
 
 function fillPatient(p) {
   const f = $('patientForm');
-  ['name', 'callName', 'age', 'language', 'conditions', 'allergies', 'talkGuide', 'alertGuide', 'familyName', 'familyPhone']
+  ['name', 'callName', 'age', 'language', 'conditions', 'allergies', 'usualProblems', 'talkGuide', 'alertGuide', 'familyName', 'familyPhone']
     .forEach((k) => { f.elements[k].value = p[k] || ''; });
   renderContacts(p.contacts || []);
   f.elements.emergencyNumbers.value = (p.emergencyNumbers || []).join(', ');

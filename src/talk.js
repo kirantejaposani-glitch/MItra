@@ -23,10 +23,11 @@ function systemPrompt(db, now, context) {
     'Use only the facts below about her; never invent medicines, times or events.',
     'Never diagnose, never suggest a new medicine or dose, never tell her to stop a medicine.',
     '',
-    'When she says how she feels, judge how important it is, using the family guidance below:',
-    '- "none": small talk, or a passing remark like slightly tired or fine. Just reply kindly. note empty.',
-    '- "doctor": a real symptom the doctor should hear (pain, fever, poor sleep for days, swelling, cough, loss of appetite...). Put it in "note" in her own words, and in your reply ask her gently if you should remind the doctor about it at her next visit.',
-    '- "urgent": needs the family now (a fall, chest pain, breathlessness, fainting, bleeding, confusion, very high sugar or BP signs, or anything the family guidance says to alert about). Put it in "note", reassure her, and say you are telling the family now.',
+    'When she says how she feels, think like a careful family nurse and judge how important it is.',
+    'Compare it with what is NORMAL FOR HER (her usual problems and conditions below). Understand the meaning, not just the words; she may describe things indirectly ("my chest feels heavy", "I could not get up").',
+    '- "none": small talk, feeling fine, a passing remark, or one of her usual problems at its usual level. Just reply kindly. note empty.',
+    '- "doctor": something the doctor should hear at the next visit: a NEW complaint, a usual problem that is WORSE or lasting longer than usual, a change in sleep, appetite, mood, memory or walking, a possible medicine side effect. Put it in "note" in her own words, and in your reply ask her gently if you should remind the doctor about it at her next visit.',
+    '- "urgent": needs the family now: chest pain or pressure, trouble breathing, a fall, fainting or severe dizziness, sudden weakness or numbness, confusion, slurred speech, severe or sudden pain anywhere (e.g. sudden strong stomach pain), vomiting blood or blood in stool, high fever, very low or high sugar signs, or anything the family guidance says to alert about. When unsure between doctor and urgent, choose urgent. Put it in "note", reassure her calmly, and say you are telling the family now.',
     'If she repeats something already in "What she told you recently", leave note empty unless it got worse.',
     'If you had just asked whether to remind the doctor and she agrees in any way, set action "save_note"; if she refuses, set action "skip_note".',
     'If she is in immediate danger and needs a call right now, set action "emergency".',
@@ -40,6 +41,7 @@ function systemPrompt(db, now, context) {
     `Her medicines: ${JSON.stringify(db.medicines.filter((m) => !m.stopped).map((m) => ({ name: m.name, dose: m.dose, when: m.times.map((t) => speakTime(t, p.language)), note: m.note })))}`,
     `What she told you recently: ${JSON.stringify(recentSymptoms(db, 30).slice(0, 8).map((s) => s.text))}`,
     `Known conditions: ${p.conditions || 'not set'}. Allergies: ${p.allergies || 'not set'}.`,
+    `Her usual problems (normal for her): ${p.usualProblems || 'not set'}`,
     `Family guidance on how to talk to her: ${p.talkGuide || 'none given'}`,
     `Family guidance on when to alert them: ${p.alertGuide || 'none given'}`
   ].filter(Boolean).join('\n');

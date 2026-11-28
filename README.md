@@ -85,7 +85,8 @@ simple built-in replies.
 
 On the family page (⚙) the family sets:
 - **How Mitra calls her**, for example *"ఇందిరమ్మ గారు"*. Mitra uses this name in every sentence.
-- **Her conditions and allergies**, **how to talk to her** and **when to alert them**. The AI follows these.
+- **Her conditions, allergies and usual problems** (what is normal for her), **how to talk to her** and **when to
+  alert them**. The AI follows these and judges what she says against what is normal for her.
 - **Who to call:** each family member can be chosen for urgent alerts, missed tablets and a daily update.
   Messages open in WhatsApp, ready to send, so no paid SMS service is needed.
 
