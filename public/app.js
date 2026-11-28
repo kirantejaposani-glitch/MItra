@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 // What Mitra says, in the patient's language.
 const PHRASES = {
   'te-IN': {
+    hello: 'నమస్కారం అమ్మా. చెప్పండి, నేను వింటున్నాను.',
     medsHeard: 'మందులు: {x}. సరేనా?',
     medsSaved: 'మందులు సేవ్ చేశాను. సమయానికి గుర్తు చేస్తాను.',
     confirm: 'మీరు చెప్పింది: {x}. సరేనా?',
@@ -21,6 +22,7 @@ const PHRASES = {
     missed: 'మాత్ర వేసుకోలేదు. కుటుంబానికి తెలియజేశాను.'
   },
   'hi-IN': {
+    hello: 'नमस्ते अम्मा. बोलिए, मैं सुन रहा हूँ.',
     medsHeard: 'दवाइयाँ: {x}. ठीक है?',
     medsSaved: 'दवाइयाँ सेव कर लीं. समय पर याद दिलाऊँगा.',
     confirm: 'आपने कहा: {x}. ठीक है?',
@@ -38,6 +40,7 @@ const PHRASES = {
     missed: 'दवा नहीं ली गई. परिवार को बता दिया.'
   },
   'en-IN': {
+    hello: 'Hello Amma. Tell me, I am listening.',
     medsHeard: 'Medicines: {x}. Is that right?',
     medsSaved: 'Medicines saved. I will remind you on time.',
     confirm: 'I heard: {x}. Is that right?',
@@ -107,6 +110,7 @@ async function handleSpeech(text) {
   if (intent === 'LIST_MEDICINES') return listMedicines();
   if (intent === 'EMERGENCY') return emergency();
   if (intent === 'DONE') return markLatestDue();
+  if (intent === 'GREETING') return speak(say('hello'));
   if (intent === 'MEDICINE') return askMedicines(text);
   return askConfirm(text);
 }
@@ -206,7 +210,10 @@ async function confirmNo() {
 // ---------- doctor ----------
 
 async function openDoctor() {
+  setStatus('…');
+  $('mic').classList.add('listening');
   const share = await post('/api/share');
+  $('mic').classList.remove('listening');
   $('doctorQr').src = share.qr;
   $('doctorLink').href = share.url;
   $('doctorSummary').textContent = share.spoken;

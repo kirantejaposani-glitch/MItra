@@ -23,8 +23,14 @@ const RULES = [
   {
     intent: 'LIST_MEDICINES',
     words: ['what did the doctor say', 'my medicines', 'which tablet', 'which medicine', 'what medicine',
+      'when should i take', 'when to take', 'ఎప్పుడు వేసుకోవాలి', 'ఎప్పుడు వేసుకోవాల', 'कब लेनी', 'कब लेना',
       'మందులు ఏంటి', 'ఏ మాత్ర', 'ఏ మందు', 'డాక్టర్ ఏం చెప్పారు', 'कौन सी दवा', 'मेरी दवाइयाँ',
       'डॉक्टर ने क्या कहा']
+  },
+  {
+    intent: 'GREETING',
+    words: [],
+    exact: true
   },
   {
     intent: 'DONE',
@@ -32,6 +38,9 @@ const RULES = [
       'हो गया', 'ले ली', 'खा ली', 'ले लिया']
   }
 ];
+
+const GREETING_WORDS = ['hello', 'hi', 'hey', 'namaste', 'namaskaram', 'mitra', 'mithra', 'హలో', 'హాయ్', 'నమస్కారం',
+  'నమస్తే', 'మిత్ర', 'మిత్రా', 'ఎలా', 'ఉన్నావ్', 'ఉన్నావు', 'नमस्ते', 'हेलो', 'मित्र', 'कैसे', 'हो', 'how', 'are', 'you'];
 
 const YES_WORDS = ['yes', 'yeah', 'ok', 'okay', 'correct', 'right', 'haan', 'ha', 'avunu',
   'అవును', 'సరే', 'ఔను', 'హా', 'हाँ', 'हां', 'जी', 'ठीक'];
@@ -63,10 +72,18 @@ function looksLikeMedicine(t) {
   return containsAny(t, MEDICINE_WORDS) && containsAny(` ${t}`, TIMING_WORDS);
 }
 
+// Greetings and bare yes/no are not health notes ("హలో మిత్ర", "అవును").
+function isSmallTalk(t) {
+  const words = t.split(' ').filter(Boolean);
+  if (words.length <= 2 && (hasWord(t, YES_WORDS) || hasWord(t, NO_WORDS))) return true;
+  return words.every((w) => GREETING_WORDS.includes(w));
+}
+
 function detectIntent(text) {
   const t = normalise(text);
   if (!t) return { intent: 'EMPTY', text: '' };
-  const rule = RULES.find((r) => containsAny(t, r.words));
+  if (isSmallTalk(t)) return { intent: 'GREETING', text: t };
+  const rule = RULES.find((r) => r.words.length && containsAny(t, r.words));
   if (rule) return { intent: rule.intent, text: t };
   if (looksLikeMedicine(t)) return { intent: 'MEDICINE', text: String(text).trim() };
   return { intent: 'NOTE', text: String(text).trim() };
@@ -81,4 +98,4 @@ function detectYesNo(text) {
   return 'unclear';
 }
 
-module.exports = { detectIntent, detectYesNo, normalise };
+module.exports = { detectIntent, detectYesNo, normalise, isSmallTalk };

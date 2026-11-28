@@ -24,7 +24,7 @@ const sarvam = require('./src/sarvam');
 const { detectIntent, detectYesNo } = require('./src/intent');
 const { parseTimes } = require('./src/times');
 const { extractMedicines } = require('./src/extract');
-const { spokenSummary, spokenParts, fullRecord } = require('./src/summary');
+const { doctorSummary, fullRecord } = require('./src/summary');
 
 const PORT = Number(process.env.PORT || 3000);
 const SHARE_MINUTES = Number(process.env.SHARE_MINUTES || 15);
@@ -269,8 +269,8 @@ app.post('/api/share', async (req, res) => {
   });
   const url = `${baseUrl(req)}/doctor.html?t=${token}`;
   const qr = await QRCode.toDataURL(url, { width: 320, margin: 1 });
-  const db = store.load();
-  res.json({ url, qr, expiresAt, spoken: spokenSummary(db), parts: spokenParts(db) });
+  const summary = await doctorSummary(store.load());
+  res.json({ url, qr, expiresAt, spoken: summary.text, parts: summary.parts, source: summary.source });
 });
 
 function checkShare(req, res, next) {

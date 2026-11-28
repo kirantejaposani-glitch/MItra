@@ -2,6 +2,9 @@
 // one-page record the doctor sees after scanning the QR code.
 // Mitra only repeats what the patient and family recorded. It never diagnoses.
 
+const { sarvamChat } = require('./chat');
+const { normalise, isSmallTalk } = require('./intent');
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EN = 'en-IN';
 
@@ -16,6 +19,7 @@ function recentSymptoms(db, days) {
   const since = Date.now() - days * DAY_MS;
   return db.symptoms
     .filter((s) => new Date(s.at).getTime() >= since)
+    .filter((s) => !isSmallTalk(normalise(s.text)))
     .sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 
@@ -76,6 +80,38 @@ function spokenSummary(db) {
   return spokenParts(db).map((p) => p.text).join(' ');
 }
 
+// With a Sarvam key: one natural spoken summary in English, written by Sarvam's
+// model from the recorded facts only (her Telugu/Hindi words translated).
+const DOCTOR_PROMPT = [
+  'You are Mitra, a voice assistant speaking out loud to a doctor on behalf of an elderly patient.',
+  'Using ONLY the facts given, speak a warm, natural summary in simple English, at most 100 words.',
+  'Translate her own words into English. Say how long each complaint has lasted, if known.',
+  'Then her current medicines, any missed doses, test reports in the record, and her last doctor visit.',
+  'Do not diagnose. Do not suggest treatment. Do not add anything that is not in the facts.',
+  'Write flowing sentences for speech: no lists, no headings, no markdown, no times like 08:00 (say 8 in the morning).',
+  'End with: Please scan the QR code to see her full record and add your prescription.'
+].join('\n');
+
+function factsForDoctor(db) {
+  const now = new Date();
+  return JSON.stringify({
+    today: now.toDateString(),
+    patient: { name: db.patient.name, age: db.patient.age, knownConditions: db.patient.conditions },
+    sheToldMitra: recentSymptoms(db, 30).slice(0, 12).map((s) => ({ when: daysAgo(s.at), words: s.text })),
+    currentMedicines: activeMedicines(db).map((m) => ({ name: m.name, dose: m.dose, times: m.times, days: m.days, note: m.note })),
+    dosesLast14Days: adherence(db, 14),
+    testReports: db.documents.filter((d) => d.kind === 'test' || d.kind === 'xray').map((d) => ({ kind: d.kind, note: d.note, when: daysAgo(d.at) })),
+    visits: db.visits.slice(-3).map((v) => ({ doctor: v.doctor, place: v.place, when: daysAgo(v.at) }))
+  });
+}
+
+async function doctorSummary(db) {
+  const text = await sarvamChat(DOCTOR_PROMPT, factsForDoctor(db), 'doctor summary').catch(() => null);
+  if (text) return { text, parts: [{ lang: EN, text }], source: 'sarvam' };
+  const parts = spokenParts(db);
+  return { text: parts.map((p) => p.text).join(' '), parts, source: 'rules' };
+}
+
 // The full record for the doctor page.
 function fullRecord(db) {
   return {
@@ -89,4 +125,4 @@ function fullRecord(db) {
   };
 }
 
-module.exports = { spokenSummary, spokenParts, fullRecord, recentSymptoms, adherence };
+module.exports = { spokenSummary, spokenParts, doctorSummary, fullRecord, recentSymptoms, adherence };

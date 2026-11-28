@@ -5,9 +5,8 @@
 // English and mixed speech. Without a key: simple rules, which work for
 // clear English sentences. Either way Mitra reads it back before saving.
 const { parseTimes } = require('./times');
+const { sarvamChat, stripThinking } = require('./chat');
 
-const CHAT_URL = 'https://api.sarvam.ai/v1/chat/completions';
-const CHAT_MODEL = process.env.SARVAM_CHAT_MODEL || 'sarvam-105b';
 
 const SYSTEM_PROMPT = [
   'You turn spoken medicine instructions into JSON. The speech may be Telugu, Hindi, English or mixed.',
@@ -25,7 +24,7 @@ const SYSTEM_PROMPT = [
 // ---------- with Sarvam ----------
 
 function firstJsonObject(text) {
-  const clean = String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+  const clean = stripThinking(text);
   const start = clean.indexOf('{');
   const end = clean.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
@@ -33,26 +32,10 @@ function firstJsonObject(text) {
 }
 
 async function extractWithSarvam(text) {
-  const res = await fetch(CHAT_URL, {
-    method: 'POST',
-    headers: { 'api-subscription-key': process.env.SARVAM_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: CHAT_MODEL,
-      temperature: 0,
-      max_tokens: 4000,
-      messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: text }]
-    })
-  });
-  if (!res.ok) {
-    console.error(`Sarvam chat failed (${res.status}): ${(await res.text().catch(() => '')).slice(0, 300)}`);
-    return null;
-  }
-  const data = await res.json();
-  const message = (data && data.choices && data.choices[0] && data.choices[0].message) || {};
-  // The answer is normally in "content"; reasoning models may leave it in "reasoning_content".
-  const parsed = firstJsonObject(message.content) || firstJsonObject(message.reasoning_content);
+  const reply = await sarvamChat(SYSTEM_PROMPT, text, 'prescription');
+  const parsed = firstJsonObject(reply);
   if (!parsed || !Array.isArray(parsed.medicines)) {
-    console.error(`Sarvam chat gave no medicine list. It replied: ${JSON.stringify(message).slice(0, 400)}`);
+    if (reply) console.error(`Sarvam gave no medicine list. It replied: ${reply.slice(0, 300)}`);
     return null;
   }
   console.log(`Sarvam understood: ${JSON.stringify(parsed.medicines)}`);
