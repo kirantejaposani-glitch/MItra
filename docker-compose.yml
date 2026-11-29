@@ -9,15 +9,20 @@ services:
       # Optional. Public address used inside the doctor's QR code.
       - PUBLIC_URL=${PUBLIC_URL:-}
       - TZ=Asia/Kolkata
-      # Live conversation engine (the voice service below).
+      # Live conversation engine (the optional "voice" service below).
       - VOICE_URL=http://voice:7860
+      # First start loads the sample record (Indiramma garu) so the app is not empty. 0 = start empty.
+      - DEMO_DATA=${DEMO_DATA:-1}
     volumes:
       - mitra-data:/app/data
     restart: unless-stopped
 
-  # Live, real-time conversation (Pipecat + Sarvam). Needs SARVAM_API_KEY;
-  # without it Mitra falls back to hold-to-talk.
+  # OPTIONAL live, real-time conversation (Pipecat + Sarvam). Needs SARVAM_API_KEY.
+  # Not started by plain `docker compose up`; start it with:
+  #   docker compose --profile live up
+  # Without it Mitra still works (hold-to-talk with Sarvam or the browser voice).
   voice:
+    profiles: ["live"]
     build: ./voice
     ports:
       - "7860:7860"

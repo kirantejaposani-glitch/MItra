@@ -82,6 +82,14 @@ const hhmm = (d) => d.toTimeString().slice(0, 5);
 
 store.update((db) => {
   Object.assign(db.patient, PATIENT);
+  // Sample age and family contacts only when the family has not set them (numbers are not real).
+  if (!db.patient.age) db.patient.age = '85';
+  if (!db.patient.contacts || !db.patient.contacts.length) {
+    db.patient.contacts = [
+      { name: 'Kiran (grandson)', phone: '9000000001', relation: 'grandson', urgent: true },
+      { name: 'Lakshmi (daughter)', phone: '9000000002', relation: 'daughter', urgent: true }
+    ];
+  }
 
   // Clean slate for everything health-related.
   db.visits = [];
