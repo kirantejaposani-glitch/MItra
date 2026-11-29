@@ -3,6 +3,8 @@
 **A voice companion for older people who cannot read, type or use apps, in their own language.**
 Built for the *India Runs on Voice* hackathon (Scaler × Wispr Flow), theme: **healthcare access**.
 
+**▶ Demo video (2:39): https://youtu.be/HRUrnmve0ls**
+
 Indiramma garu is 85. She has a smartphone but uses none of its AI assistants: they expect her to read and
 type in English, they don't understand her Telugu, they don't know her, and they wait to be asked.
 Mitra is built around her. She says *"Mitra"* and talks. Mitra remembers what she said, reminds her
